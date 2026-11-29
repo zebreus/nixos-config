@@ -2,39 +2,47 @@
 let
   machines = lib.attrValues config.meta.machines;
   thisMachine = config.meta.self;
+  port = 15000;
+  proxyPort = 18000;
 in
 {
   imports = [ ./dns.nix ];
 
   config = lib.mkIf thisMachine.bird-lg.enable {
-    services = {
-      bird-lg = {
-        frontend = {
-          domain = "lg.${config.meta.domain}";
-          enable = true;
-          servers = (builtins.map (machine: machine.name) machines);
-          protocolFilter = [ "bgp" "static" "babel" ];
-          listenAddresses = "127.0.0.1:15000";
-          proxyPort = 18000;
-          navbar = {
-            brand = "Antibuilding";
-          };
-        };
-      };
-      nginx = {
+    # The frontend runs in a gVisor sandbox. It asks every machine's bird-lg
+    # proxy on the mesh, this one's included, and whois servers.
+    isocon.bird-lg = {
+      tcpPorts = [{ inherit port; }];
+      outgoingTcpPorts = [
+        { port = 53; }
+        { port = 43; }
+        { port = proxyPort; local = true; internal = true; global = false; }
+      ];
+      config.services.bird-lg.frontend = {
+        domain = "lg.${config.meta.domain}";
         enable = true;
-        virtualHosts = {
-          "lg.${config.meta.domain}" = {
-            forceSSL = true;
-            enableACME = true;
-            locations."/" = {
-              proxyPass = "http://${config.services.bird-lg.frontend.listenAddresses}";
-              proxyWebsockets = true;
-            };
+        servers = (builtins.map (machine: machine.name) machines);
+        protocolFilter = [ "bgp" "static" "babel" ];
+        listenAddresses = "0.0.0.0:${toString port}";
+        inherit proxyPort;
+        navbar = {
+          brand = "Antibuilding";
+        };
+      };
+    };
+
+    services.nginx = {
+      enable = true;
+      virtualHosts = {
+        "lg.${config.meta.domain}" = {
+          forceSSL = true;
+          enableACME = true;
+          locations."/" = {
+            proxyPass = "http://127.0.0.1:${toString port}";
+            proxyWebsockets = true;
           };
         };
       };
-
     };
   };
 }
