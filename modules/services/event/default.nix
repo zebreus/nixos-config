@@ -12,7 +12,7 @@ let
   # Subdomain prefixes that every base domain exposes. Each one gets DNS records
   # and a secondary-base-domain -> primary redirect (see the host nginx block at
   # the bottom).
-  subdomains = [ "engel" "tickets" "pad" "wiki" ];
+  subdomains = [ "www" "engel" "tickets" "pad" "wiki" ];
 
   engelDomain = "engel.${primaryBaseDomain}";
   ticketsDomain = "tickets.${primaryBaseDomain}";
@@ -24,6 +24,9 @@ let
   # header so it can route by server_name.
   internalPort = 28081;
   hedgedocPort = 23943;
+  # Port of the static darmfest2000 website server (from the darmfest2000 flake
+  # input), which serves the main site on the primary base domain's apex.
+  websitePort = 28011;
 
   # They reach the guest as credentials. Services that systemd reads them for
   # (EnvironmentFile=, LoadCredential= with a path) take them from
@@ -87,6 +90,18 @@ in
         # Not the host's: it decides the versions of postgresql and mariadb and so
         # of their data directories.
         system.stateVersion = "26.05";
+
+        # Main darmfest website, served on the primary base domain's apex. It only
+        # listens on localhost; the host nginx terminates TLS and proxies to it
+        # through the container's internal nginx.
+        services.darmfest2000 = {
+          enable = true;
+          host = "::1";
+          port = websitePort;
+        };
+        # Its RootDirectory= needs mount_setattr(), which gVisor doesn't have.
+        # The rest of the unit's sandbox works.
+        systemd.services.darmfest2000.confinement.enable = lib.mkForce false;
 
         services.mysql = {
           enable = true;
@@ -321,6 +336,12 @@ in
             }
           '';
           virtualHosts = {
+            # Main darmfest website on the primary base domain's apex.
+            "${primaryBaseDomain}".locations."/" = {
+              proxyPass = "http://[::1]:${toString websitePort}";
+              recommendedProxySettings = true;
+              proxyWebsockets = true;
+            };
             # hedgedoc is not served by its own module's nginx, so proxy it here.
             # It additionally needs WebSocket support for socket.io.
             "${padDomain}".locations."/" = {
@@ -349,6 +370,19 @@ in
       virtualHosts = lib.mkMerge ([
         # Primary base domain: actually serve the apps.
         {
+          # Apex of the primary base domain: the main darmfest website.
+          "${primaryBaseDomain}" = {
+            enableACME = true;
+            forceSSL = true;
+            locations."/" = proxyToContainer;
+          };
+          "www.${primaryBaseDomain}" = {
+            enableACME = true;
+            forceSSL = true;
+            locations."/".extraConfig = ''
+              return 301 $scheme://${primaryBaseDomain}$request_uri;
+            '';
+          };
           "${engelDomain}" = {
             enableACME = true;
             forceSSL = true;
@@ -381,9 +415,8 @@ in
           };
         }
       ] ++ (
-        # Secondary base domains: redirect every subdomain to the matching name
-        # on the primary base domain, preserving the path. The apex isn't ours:
-        # the primary's is on GitHub Pages.
+        # Secondary base domains: redirect both the apex and every subdomain to
+        # the matching name on the primary base domain, preserving the path.
         lib.concatMap
           (base: builtins.map
             (name: {
@@ -395,7 +428,7 @@ in
                 '';
               };
             })
-            (builtins.map (sub: "${sub}.${base}") subdomains))
+            ([ base ] ++ (builtins.map (sub: "${sub}.${base}") subdomains)))
           secondaryBaseDomains
       ));
     };

@@ -19,6 +19,8 @@ let
   recordsForZone = ''
     ; Records for the darmfest event server
   '' +
+  (staticRecord "@" eventServer) +
+  (staticRecord "www" eventServer) +
   (staticRecord "engel" eventServer) +
   (staticRecord "tickets" eventServer) +
   (staticRecord "pad" eventServer) +

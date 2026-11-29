@@ -44,6 +44,10 @@
       url = "github:zebreus/n50-camp";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    darmfest2000 = {
+      url = "github:zebreus/darmfest2000";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     gulasch-site = {
       url = "github:zebreus/gulasch-site";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -71,6 +75,7 @@
     , nixvirt
     , suckmore-org
     , n50-camp
+    , darmfest2000
     , gulasch-site
     , rudelshopping
     , air-nix
@@ -118,6 +123,7 @@
             rudelshopping.nixosModules.aarch64-linux.default
             air-nix.nixosModules.default
             n50-camp.nixosModules.default
+            darmfest2000.nixosModules.default
           ];
           commonModules = [
             { age.secretsPath = ./secrets; }

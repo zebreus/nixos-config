@@ -89,6 +89,26 @@
         "type": "github"
       }
     },
+    "darmfest2000": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795966020,
+        "narHash": "sha256-9E0EOTl2YrmBfS7u7xUQgoOvh/HTpoVh10UmzuqKpCM=",
+        "owner": "zebreus",
+        "repo": "darmfest2000",
+        "rev": "80b1c63e17ac674bc545869ee28a2e06c21534de",
+        "type": "github"
+      },
+      "original": {
+        "owner": "zebreus",
+        "repo": "darmfest2000",
+        "type": "github"
+      }
+    },
     "darwin": {
       "inputs": {
         "nixpkgs": [
@@ -493,6 +513,7 @@
       "inputs": {
         "air-nix": "air-nix",
         "besserestrichliste": "besserestrichliste",
+        "darmfest2000": "darmfest2000",
         "disko": "disko",
         "geheimnix": "geheimnix",
         "gulasch-site": "gulasch-site",
