@@ -21,10 +21,10 @@ in
       _dmarc IN TXT ${quoteTxtEntry "v=DMARC1; p=reject; fo=1; adkim=s; aspf=s; ri=86400; rua=mailto:dmarc-reports@zebre.us; ruf=mailto:dmarc-reports@zebre.us"}
       mail._domainkey IN TXT ${quoteTxtEntry "v=DKIM1; k=rsa; s=email; p=${publicKeys.antibuild_ing_dkim}"}
       @ IN MX 30 mail.zebre.us.
-      ; Autodiscovery:
-      _submission._tcp IN SRV 0 5 587 mail.zebre.us.
+      ; Autodiscovery. Only implicit TLS, nothing on 587 and 143:
+      _submission._tcp IN SRV 0 0 0 .
       _submissions._tcp IN SRV 0 5 465 mail.zebre.us.
-      _imap._tcp IN SRV 0 5 143 mail.zebre.us.
+      _imap._tcp IN SRV 0 0 0 .
       _imaps._tcp IN SRV 0 5 993 mail.zebre.us.
     ''
     +
@@ -37,10 +37,10 @@ in
           ${machine.name} TXT ${quoteTxtEntry "v=spf1 a:mail.zebre.us -all"}
           mail._domainkey.${machine.name} TXT ${quoteTxtEntry "v=DKIM1; k=rsa; s=email; p=${publicKeys."${machine.name}_dkim"}"}
           ${machine.name} MX 30 mail.zebre.us.
-          ; Autodiscovery
-          _submission._tcp.${machine.name} SRV 0 5 587 mail.zebre.us.
+          ; Autodiscovery. Only implicit TLS, nothing on 587 and 143:
+          _submission._tcp.${machine.name} SRV 0 0 0 .
           _submissions._tcp.${machine.name} SRV 0 5 465 mail.zebre.us.
-          _imap._tcp.${machine.name} SRV 0 5 143 mail.zebre.us.
+          _imap._tcp.${machine.name} SRV 0 0 0 .
           _imaps._tcp.${machine.name} SRV 0 5 993 mail.zebre.us.
         '')
         machinesThatCanReceiveMail));
@@ -59,10 +59,10 @@ in
         _dmarc IN TXT ${quoteTxtEntry "v=DMARC1; p=reject; fo=1; adkim=s; aspf=s; ri=86400; rua=mailto:dmarc-reports@zebre.us; ruf=mailto:dmarc-reports@zebre.us"}
         mail._domainkey IN TXT ${quoteTxtEntry "v=DKIM1; k=rsa; s=email; p=${publicKeys.zebre_us_dkim}"}
         @ IN MX 30 mail.zebre.us.
-        ; Autodiscovery:
-        _submission._tcp IN SRV 0 5 587 mail.zebre.us.
+        ; Autodiscovery. Only implicit TLS, nothing on 587 and 143:
+        _submission._tcp IN SRV 0 0 0 .
         _submissions._tcp IN SRV 0 5 465 mail.zebre.us.
-        _imap._tcp IN SRV 0 5 143 mail.zebre.us.
+        _imap._tcp IN SRV 0 0 0 .
         _imaps._tcp IN SRV 0 5 993 mail.zebre.us.
       '';
 
@@ -74,10 +74,10 @@ in
       _dmarc IN TXT ${quoteTxtEntry "v=DMARC1; p=reject; fo=1; adkim=s; aspf=s; ri=86400; rua=mailto:dmarc-reports@zebre.us; ruf=mailto:dmarc-reports@zebre.us"}
       mail._domainkey IN TXT ${quoteTxtEntry "v=DKIM1; k=rsa; s=email; p=${publicKeys.darmfest_de_dkim}"}
       @ IN MX 30 mail.zebre.us.
-      ; Autodiscovery:
-      _submission._tcp IN SRV 0 5 587 mail.zebre.us.
+      ; Autodiscovery. Only implicit TLS, nothing on 587 and 143:
+      _submission._tcp IN SRV 0 0 0 .
       _submissions._tcp IN SRV 0 5 465 mail.zebre.us.
-      _imap._tcp IN SRV 0 5 143 mail.zebre.us.
+      _imap._tcp IN SRV 0 0 0 .
       _imaps._tcp IN SRV 0 5 993 mail.zebre.us.
     '';
   });
