@@ -142,7 +142,8 @@ in
 
     event = {
       host = "blanderdash";
-      baseDomain = "darmfest.de";
+      baseDomains = [ "darmfest.de" ];
+      primaryBaseDomain = "darmfest.de";
     };
 
     n50camp = {

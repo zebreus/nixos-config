@@ -2,11 +2,22 @@
 with lib;
 let
   cfg = config.meta.self.event;
-  inherit (cfg) baseDomain;
-  engelDomain = "engel.${baseDomain}";
-  ticketsDomain = "tickets.${baseDomain}";
-  padDomain = "pad.${baseDomain}";
-  wikiDomain = "wiki.${baseDomain}";
+
+  # The event is reachable under several base domains. Apps run inside the
+  # container only on the canonical (primary) base domain; the other base domains
+  # are served by the host and redirect to the primary (see the host nginx block
+  # at the bottom). The subdomains below therefore always refer to the primary.
+  primaryBaseDomain = cfg.primaryBaseDomain;
+  secondaryBaseDomains = lib.filter (d: d != primaryBaseDomain) cfg.baseDomains;
+  # Subdomain prefixes that every base domain exposes. Each one gets DNS records
+  # and a secondary-base-domain -> primary redirect (see the host nginx block at
+  # the bottom).
+  subdomains = [ "engel" "tickets" "pad" "wiki" ];
+
+  engelDomain = "engel.${primaryBaseDomain}";
+  ticketsDomain = "tickets.${primaryBaseDomain}";
+  padDomain = "pad.${primaryBaseDomain}";
+  wikiDomain = "wiki.${primaryBaseDomain}";
 
   # The guest's nginx serves every app vhost on this port. The host nginx
   # terminates TLS and reverse-proxies each domain to it, preserving the Host
@@ -18,10 +29,13 @@ let
   # (EnvironmentFile=, LoadCredential= with a path) take them from
   # /run/credentials/@system, the others get them with LoadCredential=.
   secrets = [
-    # The himmel@darmfest.de mail account password. Used by engelsystem and
-    # mediawiki for SMTP.
+    # The himmel@darmfest.de mail account password (raw, no newline). Used by
+    # engelsystem and mediawiki for SMTP. pretix uses the same account but
+    # gets its password via the PRETIX_MAIL_PASSWORD env file below.
     "himmel_mail_password"
-    # pretix's secret env vars, using the PRETIX_<SECTION>_<KEY> pattern.
+    # Holds pretix's secret env vars using the PRETIX_<SECTION>_<KEY>
+    # pattern, e.g. PRETIX_MAIL_PASSWORD=...  Create/edit it with
+    # `geheimnix edit pretix_extra_secrets`.
     "pretix_extra_secrets"
     "mediawiki_password"
   ];
@@ -52,7 +66,7 @@ in
     # The apps run in a gVisor sandbox.
     isocon.darmfest = {
       tcpPorts = [{ port = internalPort; ipv4 = false; ipv6 = true; }];
-      # Mail goes to mail.zebre.us, on this host.
+      # Mail goes out through mail.zebre.us, on this host, with implicit TLS.
       outgoingTcpPorts = [{ port = 53; } { port = 443; } { port = 465; local = true; }];
       persist = [
         # engelsystem's database
@@ -106,7 +120,6 @@ in
             default_locale = "de_DE";
             email = {
               driver = "smtp";
-              encryption = "tls";
               from = {
                 address = "himmel@darmfest.de";
                 name = "Darmfest Engelsystem";
@@ -124,6 +137,10 @@ in
           domain = engelDomain;
         };
 
+        # pretix requires PostgreSQL (it sets up services.postgresql itself via
+        # database.createLocally) and Redis (services.redis.servers.pretix), both
+        # of which run alongside the MySQL used by engelsystem. It registers its
+        # own nginx vhost (keyed by nginx.domain).
         services.pretix = {
           enable = true;
           # Plugins force a source build. Its test suite is slow under emulation so we disable it.
@@ -152,6 +169,9 @@ in
               admins = "pretix-bugs@darmfest.de";
             };
           };
+          # The mail password (and any other secrets) come from this env file
+          # using pretix's PRETIX_<SECTION>_<KEY> pattern, e.g.
+          # PRETIX_MAIL_PASSWORD=...
           environmentFile = "/run/credentials/@system/pretix_extra_secrets";
           plugins = with config.services.pretix.package.plugins; [
             pages
@@ -181,11 +201,11 @@ in
               sha256 = "sha256-uW22eaXJ8ZHbKHVV4msth+V1VrfoPGseez2jg8f4Vo0=";
             };
           };
-          # Administrator account username is admin.
+          # Initial admin account is "admin"; its password is the contents of the
+          # mediawiki_password secret. Change it after first login.
           passwordFile = "/run/credentials/mediawiki-init.service/mediawiki_password";
           extraConfig = ''
-            # Anonymous users may edit existing pages but not create new ones
-            # (anonymous page creation was used for spam articles).
+            # Anonymous users may edit existing pages but not create new ones.
             $wgGroupPermissions['*']['edit'] = true;
             $wgGroupPermissions['*']['createpage'] = false;
             $wgGroupPermissions['*']['createtalk'] = false;
@@ -221,19 +241,20 @@ in
             $wgCaptchaTriggers['edit']          = true;
             $wgCaptchaTriggers['addurl']        = true;
             # A confirmed email address is the trust signal that lifts the edit
-            # captcha: unconfirmed accounts are captcha'd like anonymous editors.
-            # (Sysops skip captchas by default, so Admin needs no email.)
+            # captcha: unconfirmed accounts are captcha'd like anonymous
+            # editors. (Sysops skip captchas by default, so Admin needs no
+            # email.)
             $wgAutopromote['emailconfirmed'] = APCOND_EMAILCONFIRMED;
             $wgGroupPermissions['emailconfirmed']['skipcaptcha'] = true;
             $wgGroupPermissions['autoconfirmed']['skipcaptcha'] = true;
 
             # MediaWiki's autoconfirm thresholds default to 0/0, so every freshly
-            # registered account was instantly autoconfirmed — and therefore
+            # registered account would be instantly autoconfirmed — and therefore
             # skipcaptcha. Require account age AND edits before that trust applies.
             $wgAutoConfirmAge = 4 * 86400;
             $wgAutoConfirmCount = 5;
-            # The observed spam pattern is fresh accounts writing SEO backlinks onto
-            # their own user page; reserve user-page editing for autoconfirmed.
+            # SEO spambots write backlinks onto their own user page right after
+            # registration; reserve user-page editing for autoconfirmed.
             $wgGroupPermissions['*']['editmyuserpage'] = false;
             $wgGroupPermissions['autoconfirmed']['editmyuserpage'] = true;
 
@@ -242,8 +263,8 @@ in
             $wgEmailAuthentication = true;
             $wgEnableUserEmail = false;
 
-            # Uploads and page moves are spam/vandalism vectors with no use for
-            # fresh accounts; reserve them for autoconfirmed.
+            # Uploads and page moves are spam/vandalism vectors with no use
+            # for fresh accounts; reserve them for autoconfirmed.
             $wgGroupPermissions['user']['upload'] = false;
             $wgGroupPermissions['user']['reupload'] = false;
             $wgGroupPermissions['user']['move'] = false;
@@ -258,8 +279,8 @@ in
           extensions = {
             # some extensions are included and can enabled by passing null
             VisualEditor = null;
-
             # Official MediaWiki anti-spam captcha extension (bundled in core).
+            # Configured as QuestyCaptcha in extraConfig above.
             ConfirmEdit = null;
           };
         };
@@ -282,7 +303,7 @@ in
         };
 
         # The container's nginx serves all app vhosts on a single internal port.
-        # The engelsystem/pretix/mediawiki modules register their own vhosts
+        # The engelsystem, pretix and mediawiki modules register their own vhosts
         # (keyed by their domain); defaultListen makes every vhost listen on the
         # internal port without TLS, so the host can reverse-proxy by Host header.
         services.nginx = {
@@ -320,41 +341,63 @@ in
     };
 
     # Host nginx: terminate TLS for every public domain and reverse-proxy to the
-    # container's internal nginx.
+    # container's internal nginx. The apps only exist on the primary base domain;
+    # the same subdomains on every secondary base domain 301-redirect to the
+    # primary (none of these apps can serve more than one canonical domain).
     services.nginx = {
       enable = true;
-      virtualHosts = {
-        "${engelDomain}" = {
-          enableACME = true;
-          forceSSL = true;
-          extraConfig = ''
-            proxy_hide_header 'Content-Security-Policy';
-            proxy_hide_header 'X-Frame-Options';
-            add_header Content-Security-Policy "frame-ancestors *;" always;
-            add_header X-Frame-Options "";
-          '';
-          locations."/" = proxyToContainer;
-        };
-        "${wikiDomain}" = {
-          enableACME = true;
-          forceSSL = true;
-          locations."/" = proxyToContainer;
-        };
-        "${ticketsDomain}" = {
-          enableACME = true;
-          forceSSL = true;
-          # Redirect to /darmfest-orga/darmfest2000
-          locations."= /".extraConfig = ''
-            return 302 $scheme://${ticketsDomain}/darmfest-orga/darmfest2000;
-          '';
-          locations."/" = proxyToContainer;
-        };
-        "${padDomain}" = {
-          enableACME = true;
-          forceSSL = true;
-          locations."/" = proxyToContainer;
-        };
-      };
+      virtualHosts = lib.mkMerge ([
+        # Primary base domain: actually serve the apps.
+        {
+          "${engelDomain}" = {
+            enableACME = true;
+            forceSSL = true;
+            extraConfig = ''
+              proxy_hide_header 'Content-Security-Policy';
+              proxy_hide_header 'X-Frame-Options';
+              add_header Content-Security-Policy "frame-ancestors *;" always;
+              add_header X-Frame-Options "";
+            '';
+            locations."/" = proxyToContainer;
+          };
+          "${wikiDomain}" = {
+            enableACME = true;
+            forceSSL = true;
+            locations."/" = proxyToContainer;
+          };
+          "${ticketsDomain}" = {
+            enableACME = true;
+            forceSSL = true;
+            # Redirect to /darmfest-orga/darmfest2000
+            locations."= /".extraConfig = ''
+              return 302 $scheme://${ticketsDomain}/darmfest-orga/darmfest2000;
+            '';
+            locations."/" = proxyToContainer;
+          };
+          "${padDomain}" = {
+            enableACME = true;
+            forceSSL = true;
+            locations."/" = proxyToContainer;
+          };
+        }
+      ] ++ (
+        # Secondary base domains: redirect every subdomain to the matching name
+        # on the primary base domain, preserving the path. The apex isn't ours:
+        # the primary's is on GitHub Pages.
+        lib.concatMap
+          (base: builtins.map
+            (name: {
+              "${name}" = {
+                enableACME = true;
+                forceSSL = true;
+                locations."/".extraConfig = ''
+                  return 301 $scheme://${lib.replaceStrings [ base ] [ primaryBaseDomain ] name}$request_uri;
+                '';
+              };
+            })
+            (builtins.map (sub: "${sub}.${base}") subdomains))
+          secondaryBaseDomains
+      ));
     };
   };
 }

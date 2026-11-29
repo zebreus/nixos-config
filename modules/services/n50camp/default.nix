@@ -97,9 +97,7 @@ in
   config = mkIf cfg.enable {
     age.secrets = lib.genAttrs secrets (_: { });
 
-    # The apps run in a gVisor sandbox. Its own network namespace also keeps
-    # their default ports (MariaDB 3306, PostgreSQL 5432, HedgeDoc 23943) apart
-    # from the host's darmfest event stack (services/event).
+    # The apps run in a gVisor sandbox.
     isocon.n50camp = {
       tcpPorts = [{ port = internalPort; ipv4 = false; ipv6 = true; }];
       # Mail goes out through mail.stapatum.dev with implicit TLS.
@@ -174,8 +172,6 @@ in
             default_locale = "de_DE";
             email = {
               driver = "smtp";
-              # Port 465 is implicit TLS (SMTPS), so PHPMailer wants "ssl".
-              encryption = "ssl";
               from = {
                 address = "himmel@n50.lat";
                 name = "N50 Camp Engelsystem";
@@ -194,10 +190,9 @@ in
         };
 
         # pretalx requires PostgreSQL (it sets up services.postgresql itself via
-        # database.createLocally) and Redis (services.redis.servers.pretalx),
-        # both of which run alongside the existing MySQL used by engelsystem. It
-        # registers an nginx vhost (keyed by nginx.domain) the same way pretix
-        # did, so the host reverse-proxy keeps working unchanged.
+        # database.createLocally) and Redis (services.redis.servers.pretalx), both
+        # of which run alongside the MySQL used by engelsystem. It registers its
+        # own nginx vhost (keyed by nginx.domain).
         services.pretalx = {
           enable = true;
           gunicorn.extraArgs = [
@@ -288,7 +283,6 @@ in
           enable = true;
           # Prior to NixOS 24.05, there is a admin name bug that prevents using spaces in the mediawiki name https://github.com/NixOS/nixpkgs/issues/298902
           name = "N50 Camp Wiki";
-          # hostName = "${wikiDomain}";
           url = "https://${wikiDomain}";
           webserver = "nginx";
           nginx = {
@@ -376,7 +370,7 @@ in
             # some extensions are included and can enabled by passing null
             VisualEditor = null;
             # Official MediaWiki anti-spam captcha extension (bundled in core).
-            # Configured as QuestyCaptcha in extraConfig below.
+            # Configured as QuestyCaptcha in extraConfig above.
             ConfirmEdit = null;
           };
         };
@@ -399,17 +393,14 @@ in
         };
 
         # The container's nginx serves all app vhosts on a single internal port.
-        # The engelsystem/pretix modules register their own vhosts (keyed by
-        # their domain); defaultListen makes every vhost listen on the internal
-        # port without TLS, so the host can reverse-proxy by Host header.
+        # The engelsystem, pretalx and mediawiki modules register their own vhosts
+        # (keyed by their domain); defaultListen makes every vhost listen on the
+        # internal port without TLS, so the host can reverse-proxy by Host header.
         services.nginx = {
           enable = true;
           defaultListen = [{ addr = "[::]"; port = internalPort; }];
-          # The host terminates TLS and reverse-proxies here on an internal http
-          # port (28080). Without this, nginx turns relative redirects (e.g.
-          # MediaWiki's "/" -> "/wiki/") into absolute ones using the internal
-          # socket, leaking "http://wiki.camp.n50.lat:28080/...". Emitting relative
-          # redirects lets the browser resolve them against the real https origin.
+          # Without it, nginx turns relative redirects (e.g. MediaWiki's "/" ->
+          # "/wiki/") into absolute ones with the internal port.
           commonHttpConfig = ''
             absolute_redirect off;
             # Derive an HTTPS on/off flag from the proto the host forwarded, for
@@ -431,13 +422,10 @@ in
             };
             # hedgedoc is not served by its own module's nginx, so proxy it here.
             # It additionally needs WebSocket support for socket.io.
-            "${padDomain}" = {
-              locations."/" = {
-                proxyPass = "http://127.0.0.1:${toString hedgedocPort}";
-                recommendedProxySettings = true;
-                proxyWebsockets = true;
-                extraConfig = innerProxyHeaders;
-              };
+            "${padDomain}".locations."/" = {
+              proxyPass = "http://127.0.0.1:${toString hedgedocPort}";
+              recommendedProxySettings = true;
+              proxyWebsockets = true;
             };
             # engelsystem and mediawiki register their own fastcgi vhosts; append
             # the forwarded scheme to their php locations (keys mirror those
