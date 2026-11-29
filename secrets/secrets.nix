@@ -179,7 +179,6 @@ with import ./public-keys.nix;
   "grafana_admin_password".publicKeys = [ recovery kashenblade lennart ] ++ workstations;
 
   # Event keys
-  "engelsystem_database_password".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
   "pretix_extra_secrets".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
   "mediawiki_password".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
 

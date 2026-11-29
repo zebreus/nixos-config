@@ -416,7 +416,9 @@ in
               locations."/" = {
                 proxyPass = "http://[::1]:${toString websitePort}";
                 extraConfig = innerProxyHeaders;
-                recommendedProxySettings = true;
+                # Its headers would add a second X-Forwarded-Proto, this hop's
+                # http.
+                recommendedProxySettings = false;
                 proxyWebsockets = true;
               };
             };
