@@ -1,4 +1,4 @@
-{ lib, config, pkgs, ... }:
+{ lib, config, ... }:
 with lib;
 let
   cfg = config.meta.self.event;
@@ -7,236 +7,323 @@ let
   ticketsDomain = "tickets.${baseDomain}";
   padDomain = "pad.${baseDomain}";
   wikiDomain = "wiki.${baseDomain}";
-  # Extra domains that redirect to the main domain
-  extraDomains = [ ];
+
+  # The guest's nginx serves every app vhost on this port. The host nginx
+  # terminates TLS and reverse-proxies each domain to it, preserving the Host
+  # header so it can route by server_name.
+  internalPort = 28081;
+  hedgedocPort = 23943;
+
+  # They reach the guest as credentials. Services that systemd reads them for
+  # (EnvironmentFile=, LoadCredential= with a path) take them from
+  # /run/credentials/@system, the others get them with LoadCredential=.
+  secrets = [
+    # The himmel@darmfest.de mail account password. Used by engelsystem and
+    # mediawiki for SMTP.
+    "himmel_mail_password"
+    # pretix's secret env vars, using the PRETIX_<SECTION>_<KEY> pattern.
+    "pretix_extra_secrets"
+    "mediawiki_password"
+  ];
+
+  # Reverse-proxy a host vhost to the guest's internal nginx.
+  proxyToContainer = {
+    proxyPass = "http://[::1]:${toString internalPort}";
+    proxyWebsockets = true;
+    recommendedProxySettings = true;
+  };
+
+  # The fastcgi apps (engelsystem, mediawiki) get the real Host via fastcgi's
+  # HTTP_HOST, but HTTPS/REQUEST_SCHEME come from this inner hop's $scheme (http,
+  # since the host terminates TLS). Override them from the forwarded proto so PHP
+  # detects https (secure cookies, https URL generation) instead of plain http.
+  # Appended after the modules' `include fastcgi_params`, so it wins.
+  fastcgiForwardScheme = ''
+    fastcgi_param HTTPS $forwardedHttps if_not_empty;
+    fastcgi_param REQUEST_SCHEME $http_x_forwarded_proto if_not_empty;
+  '';
 in
 {
   imports = [ ./dns.nix ];
 
   config = mkIf cfg.enable {
-    # Define the files with the secrets
-    age.secrets = {
-      # coturn_static_auth_secret = {
-      #   owner = "turnserver";
-      # };
-      # coturn_static_auth_secret_matrix_config = {
-      #   owner = "matrix-synapse";
-      # };
-      himmel_mail_password = {
-        mode = "0444";
-      };
-      engelsystem_database_password = {
-        mode = "0444";
-      };
-      pretix_extra_secrets = {
-        mode = "0444";
-      };
-      mediawiki_password = {
-        mode = "0444";
-      };
-    };
+    age.secrets = lib.genAttrs secrets (_: { });
 
-    services.mysql = {
-      enable = true;
-      package = pkgs.mariadb;
-    };
+    # The apps run in a gVisor sandbox.
+    isocon.darmfest = {
+      tcpPorts = [{ port = internalPort; ipv4 = false; ipv6 = true; }];
+      # Mail goes to mail.zebre.us, on this host.
+      outgoingTcpPorts = [{ port = 53; } { port = 443; } { port = 465; local = true; }];
+      persist = [
+        # engelsystem's database
+        { path = "/var/lib/mysql"; backup = true; }
+        # pretix's and mediawiki's databases
+        { path = "/var/lib/postgresql"; backup = true; }
+        # Uploaded media, and Django's secret key in .secret
+        { path = "/var/lib/pretix"; backup = true; }
+        # Uploads and $wgSecretKey in secret.key
+        { path = "/var/lib/mediawiki"; backup = true; }
+        # SQLite database and uploads
+        { path = "/var/lib/hedgedoc"; backup = true; }
+        # Sessions, cache and celery's queue
+        { path = "/var/lib/redis-pretix"; }
+      ];
+      credentials = lib.genAttrs secrets (secret: config.age.secrets.${secret}.path);
+      config = { config, pkgs, lib, ... }: {
+        # Not the host's: it decides the versions of postgresql and mariadb and so
+        # of their data directories.
+        system.stateVersion = "26.05";
 
-    services.engelsystem = {
-      enable = true;
-      settings = {
-        autoarrive = true;
-        database = {
-          database = "engelsystem";
-          # host = "127.0.0.1";
-          # password = {
-          #   _secret = config.age.secrets.engelsystem_database_password.path;
-          # };
-          username = "engelsystem";
+        services.mysql = {
+          enable = true;
+          package = pkgs.mariadb;
+          # engelsystem connects over the local unix socket, so there is no need
+          # for a TCP listener at all (socket-only).
+          settings.mysqld.skip-networking = true;
         };
-        default_locale = "de_DE";
-        email = {
-          driver = "smtp";
-          encryption = "tls";
-          from = {
-            address = "himmel@darmfest.de";
-            name = "Darmfest Engelsystem";
+
+        systemd.services.engelsystem-init.serviceConfig.LoadCredential = [ "himmel_mail_password" ];
+        services.engelsystem = {
+          enable = true;
+          settings = {
+            autoarrive = true;
+            # Canonical external URL. engelsystem builds asset/link URLs from this
+            # (config('url')); without it it falls back to the request scheme, which
+            # is http here (the host terminates TLS), producing http:// asset URLs
+            # that the browser blocks as mixed content on the https page.
+            url = "https://${engelDomain}";
+            database = {
+              database = "engelsystem";
+              username = "engelsystem";
+              # Connect over the local MariaDB unix socket. The engelsystem DB user
+              # authenticates via unix_socket auth (services.mysql.ensureUsers),
+              # matching the engelsystem service user, so no password is needed.
+              # This must be set explicitly: engelsystem's Illuminate bootstrap
+              # defaults the DB host to "" when unset, producing an invalid DSN
+              # (mysql:host=;dbname=...) and a 500 on every request.
+              unix_socket = "/run/mysqld/mysqld.sock";
+            };
+            default_locale = "de_DE";
+            email = {
+              driver = "smtp";
+              encryption = "tls";
+              from = {
+                address = "himmel@darmfest.de";
+                name = "Darmfest Engelsystem";
+              };
+              host = "mail.zebre.us";
+              password = {
+                _secret = "/run/credentials/engelsystem-init.service/himmel_mail_password";
+              };
+              port = 465;
+              username = "himmel@darmfest.de";
+            };
+            maintenance = false;
+            min_password_length = 6;
           };
-          host = "mail.zebre.us";
-          password = {
-            _secret = config.age.secrets.himmel_mail_password.path;
+          domain = engelDomain;
+        };
+
+        services.pretix = {
+          enable = true;
+          # Plugins force a source build. Its test suite is slow under emulation so we disable it.
+          # The module wraps the package in toPythonModule, which changes its hash
+          # (pythonMetadataCheckHook), so wrap it here too to only build it once.
+          package = with pkgs.pretix; python.pkgs.toPythonModule (overrideAttrs { doInstallCheck = false; });
+          gunicorn.extraArgs = [
+            "--name=pretix"
+            "--workers=8"
+          ];
+          nginx.enable = true;
+          nginx.domain = ticketsDomain;
+          settings = {
+            pretix = {
+              instance_name = ticketsDomain;
+              registration = true;
+              url = "https://${ticketsDomain}";
+            };
+            mail = {
+              from = "himmel@darmfest.de";
+              host = "mail.zebre.us";
+              port = 465;
+              tls = false;
+              ssl = true;
+              user = "himmel@darmfest.de";
+              admins = "pretix-bugs@darmfest.de";
+            };
           };
-          port = 465;
-          username = "himmel@darmfest.de";
+          environmentFile = "/run/credentials/@system/pretix_extra_secrets";
+          plugins = with config.services.pretix.package.plugins; [
+            pages
+            passbook
+          ];
         };
-        maintenance = false;
-        min_password_length = 6;
+
+        systemd.services.mediawiki-init.serviceConfig.LoadCredential = [ "mediawiki_password" ];
+        # php-fpm's workers read it as mediawiki, but php-fpm's own credentials
+        # would be root's.
+        systemd.services.systemd-tmpfiles-setup.serviceConfig.LoadCredential = [ "himmel_mail_password" ];
+        systemd.tmpfiles.rules = [ "f^ /run/mediawiki-smtp-password 0400 mediawiki - - himmel_mail_password" ];
+        services.mediawiki = {
+          enable = true;
+          # Prior to NixOS 24.05, there is a admin name bug that prevents using spaces in the mediawiki name https://github.com/NixOS/nixpkgs/issues/298902
+          name = "Darmfest Wiki";
+          url = "https://${wikiDomain}";
+          webserver = "nginx";
+          nginx = {
+            hostName = "${wikiDomain}";
+          };
+          database.type = "postgres";
+
+          skins = {
+            Citizen = pkgs.fetchzip {
+              url = "https://github.com/StarCitizenTools/mediawiki-skins-Citizen/archive/refs/tags/v3.5.0.zip";
+              sha256 = "sha256-uW22eaXJ8ZHbKHVV4msth+V1VrfoPGseez2jg8f4Vo0=";
+            };
+          };
+          # Administrator account username is admin.
+          passwordFile = "/run/credentials/mediawiki-init.service/mediawiki_password";
+          extraConfig = ''
+            # Anonymous users may edit existing pages but not create new ones
+            # (anonymous page creation was used for spam articles).
+            $wgGroupPermissions['*']['edit'] = true;
+            $wgGroupPermissions['*']['createpage'] = false;
+            $wgGroupPermissions['*']['createtalk'] = false;
+            $wgPasswordSender = 'himmel@darmfest.de';
+            $wgEmergencyContact = 'himmel@darmfest.de';
+
+            $wgSMTP = [
+                'host'      => 'tls://mail.zebre.us', // could also be an IP address. Where the SMTP server is located. If using SSL or TLS, add the prefix "ssl://" or "tls://".
+                'IDHost'    => '${wikiDomain}',      // Generally this will be the domain name of your website (aka mywiki.org)
+                'localhost' => '${wikiDomain}',      // Same as IDHost above; required by some mail servers
+                'port'      => 465,                // Port to use when connecting to the SMTP server
+                'auth'      => true,               // Should we use SMTP authentication (true or false)
+                'username'  => 'himmel@darmfest.de',     // Username to use for SMTP authentication (if being used)
+                'password'  => file_get_contents('/run/mediawiki-smtp-password')       // Password to use for SMTP authentication (if being used)
+            ];
+
+            $wgDefaultSkin = 'citizen';
+
+            # Anti-spam captcha (ConfirmEdit is loaded via the `extensions` attr).
+            wfLoadExtension('ConfirmEdit/QuestyCaptcha');
+            $wgCaptchaClass = 'QuestyCaptcha';
+            # The previous question ('Where is the darmfest not happening') was
+            # solved by spambots and is burned — assume it sits in captcha-solver
+            # databases. Rotate these whenever bot registrations resume.
+            $wgCaptchaQuestions = [
+                'Welcher HTTP-Statuscode ist das Motto des Darmfest 2000 (nur die Zahl)' => '307',
+                'Wie viele kostenlose Tickets gab es für das Darmfest 2000 (nur die Zahl)' => '20',
+                'Wie heißt das koffein- und alkoholhaltige Getränk an der Bar des Darmfests' => 'tschunk',
+            ];
+            $wgCaptchaTriggers['createaccount'] = true;
+            $wgCaptchaTriggers['badlogin']      = true;
+            $wgCaptchaTriggers['sendemail']     = true;
+            $wgCaptchaTriggers['edit']          = true;
+            $wgCaptchaTriggers['addurl']        = true;
+            # A confirmed email address is the trust signal that lifts the edit
+            # captcha: unconfirmed accounts are captcha'd like anonymous editors.
+            # (Sysops skip captchas by default, so Admin needs no email.)
+            $wgAutopromote['emailconfirmed'] = APCOND_EMAILCONFIRMED;
+            $wgGroupPermissions['emailconfirmed']['skipcaptcha'] = true;
+            $wgGroupPermissions['autoconfirmed']['skipcaptcha'] = true;
+
+            # MediaWiki's autoconfirm thresholds default to 0/0, so every freshly
+            # registered account was instantly autoconfirmed — and therefore
+            # skipcaptcha. Require account age AND edits before that trust applies.
+            $wgAutoConfirmAge = 4 * 86400;
+            $wgAutoConfirmCount = 5;
+            # The observed spam pattern is fresh accounts writing SEO backlinks onto
+            # their own user page; reserve user-page editing for autoconfirmed.
+            $wgGroupPermissions['*']['editmyuserpage'] = false;
+            $wgGroupPermissions['autoconfirmed']['editmyuserpage'] = true;
+
+            # The wiki only sends account-service mail (email confirmation,
+            # password reset); user-to-user email is disabled.
+            $wgEmailAuthentication = true;
+            $wgEnableUserEmail = false;
+
+            # Uploads and page moves are spam/vandalism vectors with no use for
+            # fresh accounts; reserve them for autoconfirmed.
+            $wgGroupPermissions['user']['upload'] = false;
+            $wgGroupPermissions['user']['reupload'] = false;
+            $wgGroupPermissions['user']['move'] = false;
+            $wgGroupPermissions['autoconfirmed']['upload'] = true;
+            $wgGroupPermissions['autoconfirmed']['reupload'] = true;
+            $wgGroupPermissions['autoconfirmed']['move'] = true;
+
+            $wgRateLimits['createaccount']['ip'] = [ 5, 86400 ];
+            $wgRateLimits['sendemail']['ip']     = [ 5, 86400 ];
+          '';
+
+          extensions = {
+            # some extensions are included and can enabled by passing null
+            VisualEditor = null;
+
+            # Official MediaWiki anti-spam captcha extension (bundled in core).
+            ConfirmEdit = null;
+          };
+        };
+
+        services.hedgedoc = {
+          enable = true;
+          settings.domain = padDomain;
+          settings.port = hedgedocPort;
+          settings.host = "127.0.0.1"; # only the container nginx talks to hedgedoc
+          settings.protocolUseSSL = true; # TLS is terminated by the host nginx
+          settings.allowOrigin = [
+            "localhost"
+            padDomain
+          ];
+          settings.allowEmailRegister = true;
+          settings.email = true;
+          settings.allowAnonymous = true;
+          settings.allowAnonymousEdits = true;
+          settings.allowFreeURL = true;
+        };
+
+        # The container's nginx serves all app vhosts on a single internal port.
+        # The engelsystem/pretix/mediawiki modules register their own vhosts
+        # (keyed by their domain); defaultListen makes every vhost listen on the
+        # internal port without TLS, so the host can reverse-proxy by Host header.
+        services.nginx = {
+          enable = true;
+          defaultListen = [{ addr = "[::]"; port = internalPort; }];
+          # Without it, nginx turns relative redirects (e.g. MediaWiki's "/" ->
+          # "/wiki/") into absolute ones with the internal port.
+          commonHttpConfig = ''
+            absolute_redirect off;
+            # Derive an HTTPS on/off flag from the proto the host forwarded, for
+            # the fastcgi apps below (see fastcgiForwardScheme).
+            map $http_x_forwarded_proto $forwardedHttps {
+              https on;
+              default "";
+            }
+          '';
+          virtualHosts = {
+            # hedgedoc is not served by its own module's nginx, so proxy it here.
+            # It additionally needs WebSocket support for socket.io.
+            "${padDomain}".locations."/" = {
+              proxyPass = "http://127.0.0.1:${toString hedgedocPort}";
+              recommendedProxySettings = true;
+              proxyWebsockets = true;
+            };
+            # engelsystem and mediawiki register their own fastcgi vhosts; append
+            # the forwarded scheme to their php locations (keys mirror those
+            # modules) so PHP sees https rather than this inner hop's http.
+            "${engelDomain}".locations."~ \\.php$".extraConfig =
+              lib.mkAfter fastcgiForwardScheme;
+            "${wikiDomain}".locations."~ ^/w/(index|load|api|thumb|opensearch_desc|rest|img_auth)\\.php$".extraConfig =
+              lib.mkAfter fastcgiForwardScheme;
+          };
+        };
       };
-      domain = engelDomain;
     };
 
-    services.pretix = {
-      enable = true;
-      # Plugins force a source build. Its test suite is slow under emulation so we disable it.
-      # The module wraps the package in toPythonModule, which changes its hash
-      # (pythonMetadataCheckHook), so wrap it here too to only build it once.
-      package = with pkgs.pretix; python.pkgs.toPythonModule (overrideAttrs { doInstallCheck = false; });
-      gunicorn.extraArgs = [
-        "--name=pretix"
-        "--workers=8"
-      ];
-      nginx.enable = true;
-      nginx.domain = ticketsDomain;
-      settings = {
-        pretix = {
-          instance_name = ticketsDomain;
-          registration = true;
-          url = "https://${ticketsDomain}";
-        };
-        mail = {
-          from = "himmel@darmfest.de";
-          host = "mail.zebre.us";
-          port = 465;
-          tls = false;
-          ssl = true;
-          user = "himmel@darmfest.de";
-          admins = "pretix-bugs@darmfest.de";
-        };
-      };
-      environmentFile = config.age.secrets.pretix_extra_secrets.path;
-      plugins = with config.services.pretix.package.plugins; [
-        pages
-        passbook
-      ];
-    };
-
-    services.mediawiki = {
-      enable = true;
-      # Prior to NixOS 24.05, there is a admin name bug that prevents using spaces in the mediawiki name https://github.com/NixOS/nixpkgs/issues/298902
-      name = "Darmfest Wiki";
-      # hostName = "${wikiDomain}";
-      url = "https://${wikiDomain}";
-      webserver = "nginx";
-      nginx = {
-        hostName = "${wikiDomain}";
-      };
-      database.type = "postgres";
-
-      skins = {
-        Citizen = pkgs.fetchzip {
-          url = "https://github.com/StarCitizenTools/mediawiki-skins-Citizen/archive/refs/tags/v3.5.0.zip";
-          sha256 = "sha256-uW22eaXJ8ZHbKHVV4msth+V1VrfoPGseez2jg8f4Vo0=";
-        };
-      };
-      # Administrator account username is admin.
-      # Set initial password to "cardbotnine" for the account admin.
-      passwordFile = config.age.secrets.mediawiki_password.path;
-      extraConfig = ''
-        # Anonymous users may edit existing pages but not create new ones
-        # (anonymous page creation was used for spam articles).
-        $wgGroupPermissions['*']['edit'] = true;
-        $wgGroupPermissions['*']['createpage'] = false;
-        $wgGroupPermissions['*']['createtalk'] = false;
-        $wgPasswordSender = 'himmel@darmfest.de';
-        $wgEmergencyContact = 'himmel@darmfest.de';
-
-        $wgSMTP = [
-            'host'      => 'tls://mail.zebre.us', // could also be an IP address. Where the SMTP server is located. If using SSL or TLS, add the prefix "ssl://" or "tls://".
-            'IDHost'    => '${wikiDomain}',      // Generally this will be the domain name of your website (aka mywiki.org)
-            'localhost' => '${wikiDomain}',      // Same as IDHost above; required by some mail servers
-            'port'      => 465,                // Port to use when connecting to the SMTP server
-            'auth'      => true,               // Should we use SMTP authentication (true or false)
-            'username'  => 'himmel@darmfest.de',     // Username to use for SMTP authentication (if being used)
-            'password'  => file_get_contents('${config.age.secrets.himmel_mail_password.path}')       // Password to use for SMTP authentication (if being used)
-        ];
-
-        $wgDefaultSkin = 'citizen';
-
-        # Anti-spam captcha (ConfirmEdit is loaded via the `extensions` attr).
-        wfLoadExtension('ConfirmEdit/QuestyCaptcha');
-        $wgCaptchaClass = 'QuestyCaptcha';
-        # The previous question ('Where is the darmfest not happening') was
-        # solved by spambots and is burned — assume it sits in captcha-solver
-        # databases. Rotate these whenever bot registrations resume.
-        $wgCaptchaQuestions = [
-            'Welcher HTTP-Statuscode ist das Motto des Darmfest 2000 (nur die Zahl)' => '307',
-            'Wie viele kostenlose Tickets gab es für das Darmfest 2000 (nur die Zahl)' => '20',
-            'Wie heißt das koffein- und alkoholhaltige Getränk an der Bar des Darmfests' => 'tschunk',
-        ];
-        $wgCaptchaTriggers['createaccount'] = true;
-        $wgCaptchaTriggers['badlogin']      = true;
-        $wgCaptchaTriggers['sendemail']     = true;
-        $wgCaptchaTriggers['edit']          = true;
-        $wgCaptchaTriggers['addurl']        = true;
-        # A confirmed email address is the trust signal that lifts the edit
-        # captcha: unconfirmed accounts are captcha'd like anonymous editors.
-        # (Sysops skip captchas by default, so Admin needs no email.)
-        $wgAutopromote['emailconfirmed'] = APCOND_EMAILCONFIRMED;
-        $wgGroupPermissions['emailconfirmed']['skipcaptcha'] = true;
-        $wgGroupPermissions['autoconfirmed']['skipcaptcha'] = true;
-
-        # MediaWiki's autoconfirm thresholds default to 0/0, so every freshly
-        # registered account was instantly autoconfirmed — and therefore
-        # skipcaptcha. Require account age AND edits before that trust applies.
-        $wgAutoConfirmAge = 4 * 86400;
-        $wgAutoConfirmCount = 5;
-        # The observed spam pattern is fresh accounts writing SEO backlinks onto
-        # their own user page; reserve user-page editing for autoconfirmed.
-        $wgGroupPermissions['*']['editmyuserpage'] = false;
-        $wgGroupPermissions['autoconfirmed']['editmyuserpage'] = true;
-
-        # The wiki only sends account-service mail (email confirmation,
-        # password reset); user-to-user email is disabled.
-        $wgEmailAuthentication = true;
-        $wgEnableUserEmail = false;
-
-        # Uploads and page moves are spam/vandalism vectors with no use for
-        # fresh accounts; reserve them for autoconfirmed.
-        $wgGroupPermissions['user']['upload'] = false;
-        $wgGroupPermissions['user']['reupload'] = false;
-        $wgGroupPermissions['user']['move'] = false;
-        $wgGroupPermissions['autoconfirmed']['upload'] = true;
-        $wgGroupPermissions['autoconfirmed']['reupload'] = true;
-        $wgGroupPermissions['autoconfirmed']['move'] = true;
-
-        $wgRateLimits['createaccount']['ip'] = [ 5, 86400 ];
-        $wgRateLimits['sendemail']['ip']     = [ 5, 86400 ];
-      '';
-
-      extensions = {
-        # some extensions are included and can enabled by passing null
-        VisualEditor = null;
-
-        # Official MediaWiki anti-spam captcha extension (bundled in core).
-        ConfirmEdit = null;
-
-        # https://www.mediawiki.org/wiki/Extension:TemplateStyles
-        # TemplateStyles = pkgs.fetchzip {
-        #   url = "https://extdist.wmflabs.org/dist/extensions/TemplateStyles-REL1_40-c639c7a.tar.gz";
-        #   hash = "sha256-YBL0Cs4hDSNnoutNJSJBdLsv9zFWVkzo7m5osph8QiY=";
-        # };
-      };
-    };
-
-    services.hedgedoc = {
-      enable = true;
-      settings.domain = padDomain;
-      settings.port = 23943;
-      settings.host = "127.0.0.1"; # IP of the VM (or public IP of webserver)
-      settings.protocolUseSSL = false;
-      settings.allowOrigin = [
-        "localhost"
-        padDomain
-      ];
-      settings.allowEmailRegister = true;
-      settings.email = true;
-      settings.allowAnonymous = true;
-      settings.allowAnonymousEdits = true;
-      settings.allowFreeURL = true;
-    };
-
+    # Host nginx: terminate TLS for every public domain and reverse-proxy to the
+    # container's internal nginx.
     services.nginx = {
       enable = true;
-      virtualHosts = lib.mkMerge ([{
+      virtualHosts = {
         "${engelDomain}" = {
           enableACME = true;
           forceSSL = true;
@@ -246,10 +333,12 @@ in
             add_header Content-Security-Policy "frame-ancestors *;" always;
             add_header X-Frame-Options "";
           '';
+          locations."/" = proxyToContainer;
         };
         "${wikiDomain}" = {
           enableACME = true;
           forceSSL = true;
+          locations."/" = proxyToContainer;
         };
         "${ticketsDomain}" = {
           enableACME = true;
@@ -258,36 +347,14 @@ in
           locations."= /".extraConfig = ''
             return 302 $scheme://${ticketsDomain}/darmfest-orga/darmfest2000;
           '';
+          locations."/" = proxyToContainer;
         };
         "${padDomain}" = {
           enableACME = true;
           forceSSL = true;
-          root = "/var/www/hedgedoc";
-          locations."/".proxyPass = "http://${config.services.hedgedoc.settings.host}:${builtins.toString config.services.hedgedoc.settings.port}";
-          locations."/socket.io/" = {
-            proxyPass = "http://${config.services.hedgedoc.settings.host}:${builtins.toString config.services.hedgedoc.settings.port}";
-            proxyWebsockets = true;
-            extraConfig =
-              "proxy_ssl_server_name on;"
-            ;
-          };
+          locations."/" = proxyToContainer;
         };
-      }] ++ (
-        builtins.map
-          (domain: {
-            "${domain}" = {
-              enableACME = true;
-              forceSSL = true;
-              locations."/".extraConfig = ''
-                return 301 $scheme://${baseDomain}$request_uri;
-              '';
-            };
-          })
-          extraDomains
-      ));
+      };
     };
   };
 }
-
-
-
