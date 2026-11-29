@@ -160,19 +160,19 @@ in
         }
 
         set outgoing-local {
-          typeof meta skuid . meta l4proto . th dport
+          typeof meta skuid . meta l4proto . ct original proto-dst
           flags interval
           ${elements (outgoing "local")}
         }
 
         set outgoing-internal {
-          typeof meta skuid . meta l4proto . th dport
+          typeof meta skuid . meta l4proto . ct original proto-dst
           flags interval
           ${elements (outgoing "internal")}
         }
 
         set outgoing-global {
-          typeof meta skuid . meta l4proto . th dport
+          typeof meta skuid . meta l4proto . ct original proto-dst
           flags interval
           ${elements (outgoing "global")}
         }
@@ -180,16 +180,17 @@ in
         chain output {
           # pasta connects from the host itself, where the NixOS firewall would
           # let it reach e.g. ssh. Replies to connections from the host (nginx)
-          # are fine.
+          # are fine. The port is the one the guest connected to: redirect-out
+          # has already changed it for other containers' ports below 1024.
           type filter hook output priority filter; policy accept;
           meta skuid @containers ct state established,related accept
-          meta skuid . meta l4proto . th dport @outgoing-local fib daddr type local accept
+          meta skuid . meta l4proto . ct original proto-dst @outgoing-local fib daddr type local accept
           meta skuid @containers fib daddr type local drop
-          meta skuid . meta l4proto . th dport @outgoing-internal ip daddr @private4 accept
-          meta skuid . meta l4proto . th dport @outgoing-internal ip6 daddr @private6 accept
+          meta skuid . meta l4proto . ct original proto-dst @outgoing-internal ip daddr @private4 accept
+          meta skuid . meta l4proto . ct original proto-dst @outgoing-internal ip6 daddr @private6 accept
           meta skuid @containers ip daddr @private4 drop
           meta skuid @containers ip6 daddr @private6 drop
-          meta skuid . meta l4proto . th dport @outgoing-global accept
+          meta skuid . meta l4proto . ct original proto-dst @outgoing-global accept
           meta skuid @containers drop
         }
 
