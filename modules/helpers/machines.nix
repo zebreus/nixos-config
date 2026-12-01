@@ -41,34 +41,6 @@ let
       default = null;
     };
 
-    trusted = mkOption {
-      example = true;
-      type = types.bool;
-      description = ''Whether this machine is allowed to access all other machines in the VPN.'';
-      default = false;
-    };
-
-    trustedPorts = mkOption {
-      example = [ 9100 ];
-      type = types.listOf types.int;
-      description = ''This machine is allowed to access this tcp port on all other machines in the VPN.'';
-      default = [ ];
-    };
-
-    public = mkOption {
-      example = true;
-      type = types.bool;
-      description = ''Whether this machine can be accessed by untrusted machines in the VPN.'';
-      default = false;
-    };
-
-    publicPorts = mkOption {
-      example = [ 53 ];
-      type = types.listOf types.int;
-      description = ''All other machines in the VPN are allowed to access these tcp ports on this machine.'';
-      default = [ ];
-    };
-
     sshPublicKey = mkOption {
       example = "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=";
       type = types.nullOr types.singleLineStr;
@@ -77,10 +49,11 @@ let
     };
 
     managed = mkOption {
-      example = false;
       type = types.bool;
-      description = "Specify whether this machine is managed by this nixos-config";
+      readOnly = true;
       default = self.config.sshPublicKey != null;
+      defaultText = literalExpression "sshPublicKey != null";
+      description = "Whether this config deploys the machine, which it does if the machine's SSH host key is known. Unmanaged machines only reach the mesh through the gateway (meta.services.vpn.gateway).";
     };
 
     auto-maintenance = {
@@ -101,12 +74,6 @@ let
         '';
         default = "2000000";
       };
-    };
-
-    dn42Peerings = mkOption {
-      type = types.listOf types.str;
-      description = ''Names of the dn42 peerings that are active on this machine.'';
-      default = [ ];
     };
 
     workstation.enable = mkOption {
@@ -164,20 +131,6 @@ let
       defaultText = literalExpression ''"''${name}.outside.''${meta.domain}"'';
       description = "This machine's externally-reachable name (resolves to its static IPs).";
     };
-    lgFqdn = mkOption {
-      type = types.str;
-      readOnly = true;
-      default = "${self.config.name}.lg.${config.meta.domain}";
-      defaultText = literalExpression ''"''${name}.lg.''${meta.domain}"'';
-      description = "This machine's bird looking-glass name.";
-    };
-    reverseDnsLabel = mkOption {
-      type = types.str;
-      readOnly = true;
-      default = concatStringsSep "." (reverseList (stringToCharacters (fixedWidthString 20 "0" (toString self.config.address))));
-      defaultText = literalExpression "nibble-reversed ip6.arpa label for address";
-      description = "This machine's reversed nibble label for the antibuilding ip6.arpa zone.";
-    };
   };
 in
 {
@@ -203,7 +156,7 @@ in
       description = "This machine's record from meta.machines (selected by networking.hostName).";
     };
 
-    # The fleet domain. Defined here once; every <host>.fqdn / outsideFqdn / lgFqdn
+    # The fleet domain. Defined here once; every <host>.fqdn / outsideFqdn
     # and the DNS / mail / networking.domain wiring derive from it.
     domain = mkOption {
       type = types.str;
@@ -242,12 +195,7 @@ in
       defaultText = literalExpression "machines with managed == true";
       description = "Machines managed by this config.";
     };
-    accessibleMachines = mkOption {
-      type = types.listOf types.raw;
-      readOnly = true;
-      default = attrValues (filterAttrs (_: m: m.sshPublicKey != null) config.meta.machines);
-      defaultText = literalExpression "machines with a known SSH host key";
-      description = "Machines with a known SSH host key (assumed reachable).";
-    };
   };
+
+  config.networking.domain = config.meta.domain;
 }

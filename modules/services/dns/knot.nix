@@ -84,7 +84,6 @@ in
                 id = "transfer_antibuilding";
                 key = "knot_transfer_key";
                 address = builtins.concatMap (machine: machine.ips) (secondaryServers ++ primaryServers);
-                # [ "${config.meta.ipv6Prefix}::/64" "167.235.154.30" "49.13.8.171/32" "192.227.228.220/32" ];
                 action = [ "transfer" ];
               }
               {

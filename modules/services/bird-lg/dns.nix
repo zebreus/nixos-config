@@ -1,6 +1,6 @@
 { lib, config, ... }:
 let
-  machines = lib.attrValues config.meta.machines;
+  machines = config.meta.managedMachines;
   # bird-lg is exactlyOne, so the service always names exactly one host.
   birdLgServer = config.meta.machines.${config.meta.services.bird-lg.host};
 in

@@ -13,39 +13,12 @@ To join the VPN just add your device to `machines.nix` (it becomes a `meta.machi
 nix run .#add-antibuilding-peer -- 'YOUR HOSTNAME' 'YOUR WIREGUARD PUBLIC KEY'
 ----
 
-commit the changes and open a PR. One hour after the PR gets merged, you can connect to the network. Just import the nixos module into your config.
-
-[source,nix]
-.Example for using the VPN module
-----
-{
-  inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs?ref=nixos-unstable";
-    antibuilding = {
-      url = "github:zebreus/nixos-config";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-  };
-
-  outputs = { self, nixpkgs, antibuilding }: {
-    nixosConfigurations.trolltop = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      modules = [
-        ./configuration.nix
-        antibuilding.nixosModules.vpn
-        # Path to the wireguard private key at runtime
-        { antibuilding.customWireguardPrivateKeyFile = "/etc/nixos/antibuilding.key"; }
-      ];
-    };
-  };
-}
-
-----
+commit the changes and open a PR. One hour after the PR gets merged, you can connect to the network with WireGuard.
 
 .Generate a wireguard keypair
 ----
 wg genkey | tee wireguard_private.key
-cat wireguard_private.key | wg pubkey | tee wireguard_private.key
+cat wireguard_private.key | wg pubkey | tee wireguard_public.key
 ----
 
 == Usage
@@ -73,9 +46,7 @@ Each machine uses its ed25519 SSH host key to decrypt its secrets. That SSH host
 - Write documentation
 - Manage vscode config
 - Upstream the part that chmods the paths created by geheimnix
-- Export a independent vpn module
 - Peer with more people
-- Write documentation for the VPN module
 
 == Protocols
 

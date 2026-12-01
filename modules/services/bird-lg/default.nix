@@ -1,12 +1,17 @@
 { config, lib, ... }:
 let
-  machines = lib.attrValues config.meta.machines;
+  # The machines that run the proxy (./proxy.nix).
+  machines = config.meta.managedMachines;
   thisMachine = config.meta.self;
   port = 15000;
   proxyPort = 18000;
 in
 {
-  imports = [ ./dns.nix ];
+  # proxy.nix runs on every machine and answers the frontend from bird.
+  imports = [
+    ./dns.nix
+    ./proxy.nix
+  ];
 
   config = lib.mkIf thisMachine.bird-lg.enable {
     # The frontend runs in a gVisor sandbox. It asks every machine's bird-lg

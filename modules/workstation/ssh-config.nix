@@ -1,6 +1,6 @@
 { lib, config, ... }:
 let
-  accessibleMachines = config.meta.accessibleMachines;
+  managedMachines = config.meta.managedMachines;
 in
 {
   config = lib.mkIf config.meta.self.workstation.enable {
@@ -48,7 +48,7 @@ in
                         IdentityFile = config.age.secrets.lennart_ed25519.path;
                       };
                     })
-                    accessibleMachines
+                    managedMachines
                 );
                 # SSH hosts from cccda
                 cccDaHosts = {

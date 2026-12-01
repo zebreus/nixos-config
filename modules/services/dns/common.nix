@@ -1,6 +1,6 @@
 { lib, config, ... }:
 let
-  inherit (import ./helper.nix { inherit lib; }) quoteTxtEntry;
+  inherit (import ./helper.nix { inherit lib; }) zoneContent;
   # The authoritative DNS servers are exactly the hosts assigned to the dns service.
   machinesThatAreAuthoritativeDnsServers = builtins.map
     (name: config.meta.machines.${name})
@@ -38,73 +38,15 @@ let
     # Parody of suckless.org (see services/suckmore-org/dns.nix)
     "suckmore.org"
   ];
-  managedZonesDn42 = [
-    # dn42 domain for internal services
-    "antibuilding.dn42"
-    # dn42 for other stuff
-    "zebreus.dn42"
-    # ipv6 reverse DNS
-    "0.0.0.0.0.3.0.2.0.1.d.f.ip6.arpa"
-    # ipv4 reverse DNS
-    "128/27.179.20.172.in-addr.arpa"
-  ];
 
-  zoneContent = zone: nameservers: lib.mkMerge ([
-    (lib.mkBefore ''
-      $TTL 60
-      $ORIGIN ${zone}.
-      @ SOA ${(lib.findSingle (nameserver: nameserver.primary) null null nameservers).name}. lennart.zebre.us. 0 14400 3600 604800 300
-    '')
-    ''
-      ; TXT for keyoxide
-      @ IN TXT ${quoteTxtEntry "openpgp4fpr:2D53CFEA1AB4017BB327AFE310A46CC3152D49C5"}
-    ''
-  ]
-  ++
-  # Nameservers
-  (lib.map
-    (nameserver: "@ NS ${nameserver.name}.")
-    nameservers)
-  ++
-  # A and AAAA entries for the nameservers, if this is the main domain
-  (lib.concatMap
-    (nameserver:
-      (if nameserver.ip4 != null then [ "${lib.removeSuffix ".${zone}" nameserver.name} A ${nameserver.ip4}" ] else [ ])
-        ++
-        (if nameserver.ip6 != null then [ "${lib.removeSuffix ".${zone}" nameserver.name} AAAA ${nameserver.ip6}" ] else [ ])
-    )
-    (lib.filter (nameserver: lib.hasSuffix ".${zone}" nameserver.name) nameservers)
-  ));
 in
 {
-  config.modules.dns.zones = lib.mkIf thisServer.dns.enable
-    (
-      (builtins.listToAttrs (builtins.map
-        (zone: {
-          name = zone;
-          value = zoneContent zone (lib.map
-            (machine: {
-              name = machine.dns.name + "." + config.modules.dns.mainDomain;
-              ip4 = machine.staticIp4;
-              ip6 = machine.staticIp6;
-              primary = machine.dns.primary;
-            })
-            machinesThatAreAuthoritativeDnsServers);
-        })
-        managedZones))
-      //
-      (builtins.listToAttrs (builtins.map
-        (zone: {
-          name = zone;
-          value = zoneContent zone (lib.map
-            (machine: {
-              name = machine.dns.name + ".antibuilding.dn42";
-              ip4 = "${machine.antibuildingIp4}";
-              ip6 = "${machine.antibuildingIp6}";
-              primary = machine.dns.primary;
-            })
-            machinesThatAreAuthoritativeDnsServers);
-        })
-        managedZonesDn42))
-    );
+  config.modules.dns.zones = lib.mkIf thisServer.dns.enable (lib.genAttrs managedZones (zone: zoneContent zone (map
+    (machine: {
+      name = machine.dns.name + "." + config.modules.dns.mainDomain;
+      ip4 = machine.staticIp4;
+      ip6 = machine.staticIp6;
+      primary = machine.dns.primary;
+    })
+    machinesThatAreAuthoritativeDnsServers)));
 }

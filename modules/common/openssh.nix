@@ -23,6 +23,15 @@ in
       PermitRootLogin = lib.mkForce "prohibit-password";
       PubkeyAcceptedKeyTypes = "ssh-ed25519-cert-v01@openssh.com,ssh-ed25519";
     };
+    # The managed machines' host keys, under all their names.
+    knownHosts = lib.listToAttrs (map
+      (machine: lib.nameValuePair machine.name {
+        hostNames = [ machine.name machine.fqdn machine.antibuildingIp6 ]
+          ++ lib.optional machine.isServer machine.outsideFqdn
+          ++ lib.filter (ip: ip != null) [ machine.staticIp4 machine.staticIp6 ];
+        publicKey = machine.sshPublicKey;
+      })
+      config.meta.managedMachines);
   };
 
   programs.ssh.hostKeyAlgorithms = [

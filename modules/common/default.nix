@@ -1,22 +1,20 @@
 { ... }:
 {
   imports = [
-    ./acme-metrics.nix
-    ./bird-exporter.nix
+    ./auto-maintenance.nix
     ./boot.nix
     ./cli-programs.nix
+    ./dbus.nix
     ./dns-resolver.nix
     ./fail2ban.nix
     ./firewall.nix
     ./git.nix
     ./host_keys.nix
     ./locales.nix
-    ./host-email.nix
+    ./nginx.nix
     ./nix.nix
-    ./node-exporter.nix
     ./openssh.nix
     ./root.nix
-    ./scrape-target.nix
     ./tmp.nix
     ./zsh.nix
   ];

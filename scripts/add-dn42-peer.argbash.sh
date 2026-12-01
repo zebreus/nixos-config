@@ -52,8 +52,6 @@ function generateKeys {
 }
 
 function generateConfig {
-    sed -i 's/dn42Peerings = \[/dn42Peerings = \[ "'"$PEERING_NAME"'"/' machines.nix # ]] <-- needed because of Argbash
-
     THEIR_WIREGUARD_ENDPOINT_LINE=""
     if [ -n "$THEIR_WIREGUARD_ENDPOINT" ]; then
         THEIR_WIREGUARD_ENDPOINT_LINE="publicWireguardEndpoint = "'"'"${THEIR_WIREGUARD_ENDPOINT}"'"'";"
@@ -62,6 +60,7 @@ function generateConfig {
     VPN_CONFIG=$(
         cat <<END_HEREDOC
       ${PEERING_NAME} = {
+        enable = true;
         peerLinkLocal = "${THEIR_LINK_LOCAL}";
         ownLinkLocal = "${MY_LINK_LOCAL}";
         asNumber = "${THEIR_AS}";
@@ -77,8 +76,8 @@ function generateConfig {
 END_HEREDOC
     )
 
-    perl -pi -e '$_ = qq('"$VPN_CONFIG"'\n) . $_ if /MARKER_PEERING_CONFIGURATIONS/' modules/dn42/peerings.nix
-    nix fmt modules/dn42/peerings.nix machines.nix
+    perl -pi -e '$_ = qq('"$VPN_CONFIG"'\n) . $_ if /MARKER_PEERING_CONFIGURATIONS/' modules/services/dn42/peerings.nix
+    nix fmt modules/services/dn42/peerings.nix
 }
 
 set -e

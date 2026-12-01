@@ -1,46 +1,13 @@
-# Establishes wireguard tunnels with all nodes with static IPs as hubs.
+# Routes the mesh with babel, over the tunnels of ./wireguard.nix.
 { config, lib, ... }:
 let
   thisMachine = config.meta.self;
-  otherMachines = config.meta.others;
-  connectedMachines = builtins.filter (otherMachine: (thisMachine.isServer) || (otherMachine.isServer)) otherMachines;
-
-  networks = lib.imap
-    (index: otherMachine: {
-      # General information about the network
-      name = "antibuilding${builtins.toString otherMachine.address}";
-      id = index;
-      otherMachine = otherMachine;
-      thisPort = 51820 + otherMachine.address;
-      otherPort = 51820 + thisMachine.address;
-
-      thisAddress = "fe80::${builtins.toString otherMachine.address}:${builtins.toString thisMachine.address}";
-      otherAddress = "fe80::${builtins.toString thisMachine.address}:${builtins.toString otherMachine.address}";
-
-      connectTo = if (otherMachine.isServer) then "${otherMachine.outsideFqdn}:${builtins.toString (51820 + thisMachine.address)}" else null;
-
-      size = builtins.toString 64;
-
-      # Information about the other hosts in the network
-      thisHostIsServer = thisMachine.isServer;
-    })
-    connectedMachines;
 in
 {
   config = {
-    networking = {
-      # Open firewall port for WireGuard.
-      firewall = lib.mkMerge (builtins.map
-        (network: {
-          interfaces."${network.name}" = {
-            # BGP port
-            allowedTCPPorts = [ 179 ];
-            # BFD port
-            allowedUDPPorts = [ 3784 6696 ];
-          };
-        })
-        networks);
-    };
+    networking.firewall.interfaces = lib.genAttrs (map (machine: machine.vpn.interface) config.meta.self.vpn.peers) (_: {
+      allowedUDPPorts = [ 6696 ];
+    });
 
     # Some protocol continously accumulates memory until the system runs out of memory. I spend 2 hours trying to debug it but was not able to fix it. So for now we just limit the memory usage for the bird2 service.
     # TODO: Find a proper solution

@@ -31,10 +31,6 @@ rec {
   sempriaq_wireguard = "EUtA4cXqFQ7kXKG4YSjfQn3PnVGI1kyiGvhaVPwNOCo=";
   blanderdash_wireguard = "yFx4AJXOdeuJWXh49DX2/ZO49hIanWJb0Jskuo4p63Y=";
   prandtl_wireguard = "nAN30SXneQcSandzacBYO8cqIA0e2z+5ejukDzruDGo=";
-  leon_wireguard = "rZcYbQkYucVu/fPnAK6ciB3OiwAvlddmsxoaC+Apc0I=";
-  trolltop_wireguard = "iUGYUvG5vOBWkiLedMjSAnRcqtYoP2cwocarfRbgf0M=";
-  void-mendax_wireguard = "0000000000000000000000R00000000000000000000=";
-  void-hortorum_wireguard = "0000000000000000000000R00000000000000000000=";
   glouble_wireguard = "3od4fPTI8nDAlVQhHRhhMrP+he1NYVGHg+kAiUpF1ls=";
   # MARKER_WIREGUARD_PUBLIC_KEYS
 

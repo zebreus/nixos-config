@@ -5,6 +5,7 @@
     ./besserestrichliste
     ./bird-lg
     ./chaosdarmstadt
+    ./dn42
     ./dns
     ./essen-jetzt
     ./event
@@ -20,5 +21,6 @@
     ./photos
     ./rudelshopping
     ./suckmore-org
+    ./vpn
   ];
 }

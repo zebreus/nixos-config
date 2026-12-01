@@ -1,0 +1,74 @@
+# A WireGuard tunnel and a BGP session for every enabled peering.
+{ lib, config, ... }:
+let
+  peerings = lib.filterAttrs (_: peering: peering.enable) (import ./peerings.nix);
+  forEachPeering = f: lib.mkMerge (lib.mapAttrsToList f peerings);
+in
+{
+  config = lib.mkIf config.meta.self.dn42.enable {
+    age.secrets = forEachPeering (networkName: _: {
+      ${networkName} = {
+        name = "${networkName}_dn42";
+        owner = "systemd-network";
+        group = "systemd-network";
+      };
+    });
+
+    networking.firewall = forEachPeering (networkName: peering: lib.mkMerge [
+      {
+        interfaces.${networkName}.allowedTCPPorts = [ 179 ];
+      }
+      (lib.mkIf (peering ? publicWireguardPort) {
+        allowedUDPPorts = [ (lib.toInt peering.publicWireguardPort) ];
+      })
+    ]);
+
+    systemd.network = forEachPeering (networkName: peering: {
+      netdevs."50-${networkName}" = {
+        netdevConfig = {
+          Kind = "wireguard";
+          Name = networkName;
+          MTUBytes = "1420";
+        };
+        wireguardConfig = lib.mkMerge [
+          {
+            PrivateKeyFile = config.age.secrets.${networkName}.path;
+          }
+          (lib.mkIf (peering ? publicWireguardPort) {
+            ListenPort = lib.toInt peering.publicWireguardPort;
+          })
+        ];
+        wireguardPeers = [
+          (lib.mkMerge [
+            {
+              PublicKey = peering.publicWireguardKey;
+              AllowedIPs = [ "::/0" "0.0.0.0/0" ];
+              PersistentKeepalive = 25;
+            }
+            (lib.mkIf (peering ? publicWireguardEndpoint) {
+              Endpoint = peering.publicWireguardEndpoint;
+            })
+          ])
+        ];
+      };
+      networks.${networkName} = {
+        matchConfig.Name = networkName;
+        address = [ "${peering.ownLinkLocal}/64" ];
+        routes = [{
+          Destination = "${peering.peerLinkLocal}/128";
+          Scope = "link";
+        }];
+        networkConfig = {
+          IPv4Forwarding = true;
+          IPv6Forwarding = true;
+        };
+      };
+    });
+
+    services.bird.config = forEachPeering (networkName: peering: lib.mkAfter ''
+      protocol bgp ${networkName} from dnpeers {
+          neighbor ${peering.peerLinkLocal}%${networkName} as ${peering.asNumber};
+      }
+    '');
+  };
+}

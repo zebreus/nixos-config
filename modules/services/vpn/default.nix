@@ -1,5 +1,11 @@
 { config, ... }:
 {
+  imports = [
+    ./babel.nix
+    ./wireguard.nix
+    ./wireguard-external.nix
+  ];
+
   services.prometheus.exporters.bird = {
     enable = true;
     listenAddress = "[${config.meta.self.antibuildingIp6}]";

@@ -1,16 +1,8 @@
-# Establishes wireguard tunnels with all nodes with static IPs as hubs.
+# The dn42 peering router: bird's BGP config for the peerings (./tunnels.nix),
+# whose routes babel hands to the rest of the mesh.
 { config, lib, pkgs, ... }:
 let
-  machines = lib.attrValues config.meta.machines;
-  isRouter = machine: ((builtins.length machine.dn42Peerings) > 0);
-  routers = builtins.filter isRouter machines;
-
-  otherMachines = config.meta.others;
-  otherRouters = builtins.filter (machine: machine.name != config.networking.hostName) routers;
-  connectedMachines = builtins.filter (otherMachine: (thisMachine.isServer) || (otherMachine.isServer)) otherMachines;
-
   thisMachine = config.meta.self;
-  peeringEnabled = isRouter thisMachine;
   inherit (config.meta) ipv6Prefix ipv4Prefix;
 
   script = pkgs.writeShellScriptBin "update-roa" ''
@@ -20,31 +12,18 @@ let
     ${pkgs.bird2}/bin/birdc c 
     ${pkgs.bird2}/bin/birdc reload in all
   '';
-
-  networks = lib.imap
-    (index: otherMachine: {
-      # General information about the network
-      name = "antibuilding${builtins.toString otherMachine.address}";
-      id = index;
-      otherMachine = otherMachine;
-    })
-    connectedMachines;
 in
 {
+  # resolver.nix runs on every machine once there is a router.
   imports = [
-    ./peerings.nix
-    ./common.nix
+    ./dns.nix
+    ./resolver.nix
+    ./tunnels.nix
   ];
 
-  config = lib.mkIf peeringEnabled {
-    networking = {
-      firewall = {
-        interfaces = lib.mkMerge (builtins.map (network: { ${network.name}.allowedTCPPorts = [ 12411 ]; }) networks);
-      };
-    };
-
+  config = lib.mkIf thisMachine.dn42.enable {
     # TODO: Add proper IP filtering https://dn42.eu/howto/networksettings#other-non-trivial-pitfalls
-    boot.kernel.sysctl = lib.mkMerge (builtins.map (network: { "net.ipv4.conf.${network.name}.rp_filter" = 0; }) networks);
+    boot.kernel.sysctl = lib.mkMerge (map (machine: { "net.ipv4.conf.${machine.vpn.interface}.rp_filter" = 0; }) config.meta.self.vpn.peers);
 
     systemd = {
       timers.dn42-roa = {
@@ -152,75 +131,19 @@ in
             };
         }
 
+        # The peerings' routes go to the master table, from which babel hands
+        # them to the mesh. Our own network goes the other way, to the peers.
         protocol pipe bgp6_to_master6 {
                 table bgp6;
                 peer table master6;
-                export filter {
-                        print "THIS got route to ", net , " from ", from , " with gateway ", gw, " on ", ifname;
-                        if source !~ [RTS_BGP] then {
-                          reject;
-                        }
-                        # Crude test if we are using EBGP or BGP.
-                        # I think routes are aggregated before, so this should only match if we have a direct connection to the shortest AS path
-                        if ifname = "antibuilding" ${lib.concatMapStrings (machine: ''|| ifname = "antibuilding${builtins.toString machine.address}" '') machines} then {
-                          print "Rejecting ", net , ", because it is not a direct connection. We will import this route into the master table via babel";
-                          reject;
-                        }
-                        # # TODO: Maybe this can replace the previous statement
-                        # if from !~ [ ${ipv6Prefix}::/48{48,128} ] then {
-                        #   reject;
-                        # }
-
-                        # We have a direct connection with (I think) the lowest number of hops
-                        accept;
-                };
-                import filter {
-                        # Import routes to other devices in our network to the BGP table, because bird2 fails to resolve the nexthop on received routes otherwise
-                        if source !~ [RTS_BABEL, RTS_STATIC] then {
-                          reject;
-                        }
-                        if net !~ [ ${ipv6Prefix}::/48{48,128} ] then {
-                          reject;
-                        }
-                        # Lowest preference
-                        preference = 0;
-                        accept;
-                };
+                export where source = RTS_BGP;
+                import where source = RTS_STATIC && net = OWNNETv6;
         }
         protocol pipe bgp4_to_master4 {
                 table bgp4;
                 peer table master4;
-                export filter {
-                        print "THIS got route to ", net , " from ", from , " with gateway ", gw, " on ", ifname;
-                        if source !~ [RTS_BGP] then {
-                          reject;
-                        }
-                        # Crude test if we are using EBGP or BGP.
-                        # I think routes are aggregated before, so this should only match if we have a direct connection to the shortest AS path
-                        if ifname = "antibuilding" ${lib.concatMapStrings (machine: ''|| ifname = "antibuilding${builtins.toString machine.address}" '') machines} then {
-                          print "Rejecting ", net , ", because it is not a direct connection. We will import this route into the master table via babel";
-                          reject;
-                        }
-                        # TODO: Maybe this can replace the previous statement
-                        # if from !~ [ ${ipv6Prefix}::/48{48,128} ] then {
-                        #   reject;
-                        # }
-                        
-                        # We have a direct connection with (I think) the lowest number of hops
-                        accept;
-                };
-                import filter {
-                        # Import routes to other devices in our network to the BGP table, because bird2 fails to resolve the nexthop on received routes otherwise
-                        if source !~ [RTS_BABEL, RTS_STATIC] then {
-                          reject;
-                        }
-                        if net !~ [ ${ipv4Prefix}.128/27{27,32} ] then {
-                          reject;
-                        }
-                        # Lowest preference
-                        preference = 0;
-                        accept;
-                };
+                export where source = RTS_BGP;
+                import where source = RTS_STATIC && net = OWNNET;
         }
 
         template bgp dnpeers {
@@ -309,68 +232,7 @@ in
                 import limit 9000 action block; 
             };
         }
-
-        template bgp ibgp_router {
-            local as OWNAS;
-
-            enable extended messages on;
-            graceful restart on;
-            long lived graceful restart on;
-        
-            ipv4 {
-                table bgp4;
-                extended next hop on;
-                import filter {
-                  if source != RTS_BGP then {
-                    print "[ibgpv4] Not importing ", net, " because it is not RTS_BGP, but ", source; 
-                    reject; 
-                  }
-                  if !is_valid_network() then {
-                    print "[ibgpv4] Not importing ", net, " because it is not a valid network"; 
-                    reject; 
-                  }
-                  if is_self_net() then {
-                    print "[ibgpv4] Not importing ", net, " because it is selfnet";
-                    reject; 
-                  }
-                  print "[ibgpv4] Importing ", net, " with source ", source;
-                  accept;
-                };
-                export where source = RTS_BGP && is_valid_network() && !is_self_net();
-                next hop self;
-            };
-        
-            ipv6 {
-                debug all;
-                table bgp6;
-                extended next hop on;
-                import filter {
-                  if source != RTS_BGP then {
-                    print "[ibgp] Not importing ", net, " because it is not RTS_BGP, but ", source; 
-                    reject; 
-                  }
-                  if !is_valid_network_v6() then {
-                    print "[ibgp] Not importing ", net, " because it is not a valid network"; 
-                    reject; 
-                  }
-                  if is_self_net_v6() then {
-                    print "[ibgp] Not importing ", net, " because it is selfnet";
-                    reject; 
-                  }
-                  print "[ibgp] Importing ", net, " with source ", source;
-                  accept;
-                };
-                export where source = RTS_BGP && is_valid_network_v6() && !is_self_net_v6();
-                next hop self;
-            };
-        }
-      '' + (lib.concatMapStrings
-        (router: ''
-          protocol bgp ibgp_${router.name} from ibgp_router {
-              neighbor ${router.antibuildingIp6} as OWNAS;
-          }
-        '')
-        otherRouters);
+      '';
     };
   };
 }

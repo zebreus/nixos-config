@@ -2,7 +2,7 @@
 let
   thisMachine = config.meta.self;
   exporters = config.services.prometheus.exporters;
-  machines = config.meta.accessibleMachines;
+  machines = config.meta.managedMachines;
   domain = "grafana.${config.meta.domain}";
 
   mkJob = job_name: port: machines: {
@@ -13,7 +13,14 @@ let
   };
 in
 {
-  imports = [ ./dns.nix ];
+  # The other files run on every machine: the exporters and the firewall
+  # rule that lets the monitoring host scrape them.
+  imports = [
+    ./acme-metrics.nix
+    ./dns.nix
+    ./node-exporter.nix
+    ./scrape-target.nix
+  ];
 
   config = lib.mkIf thisMachine.monitoring.enable {
     age.secrets = {
@@ -63,7 +70,7 @@ in
             dashboards.settings.providers = [
               {
                 name = "My Dashboards";
-                options.path = "${../../../resources/dashboards}";
+                options.path = "${./dashboards}";
               }
             ];
           };

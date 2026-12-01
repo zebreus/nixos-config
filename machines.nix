@@ -20,8 +20,6 @@ in
       staticIp4 = "167.235.154.30";
       staticIp6 = "2a01:4f8:c0c:d91f::1";
       sshPublicKey = publicKeys.kashenblade;
-      publicPorts = [ 53 ];
-      # dn42Peerings = [ "zaphyra" "decade" "stephanj" "tech9_de02" "ellie" "lgcl" "aprl" "echonet" "kioubit_de2" "routedbits_de1" "adhd" "sebastians" "larede01" ];
     };
     # Janeks laptop
     janek = {
@@ -40,8 +38,6 @@ in
       address = 7;
       wireguardPublicKey = publicKeys.sempriaq_wireguard;
       sshPublicKey = publicKeys.sempriaq;
-      public = true;
-      publicPorts = [ 53 ];
       staticIp4 = "192.227.228.220";
     };
 
@@ -50,8 +46,6 @@ in
       address = 8;
       wireguardPublicKey = publicKeys.blanderdash_wireguard;
       sshPublicKey = publicKeys.blanderdash;
-      publicPorts = [ 53 ];
-      trustedPorts = [ 18000 ];
       staticIp4 = "49.13.8.171";
       staticIp6 = "2a01:4f8:c013:29b1::1";
     };
@@ -59,33 +53,10 @@ in
       name = "prandtl";
       address = 9;
       wireguardPublicKey = publicKeys.prandtl_wireguard;
-      trusted = true;
       sshPublicKey = publicKeys.prandtl;
       workstation.enable = true;
       desktop.enable = true;
       auto-maintenance.cleanup = false;
-    };
-    # Leon (friend of basilikum) laptop
-    leon = {
-      name = "leon";
-      address = 10;
-      wireguardPublicKey = publicKeys.leon_wireguard;
-    };
-    trolltop = {
-      name = "trolltop";
-      address = 11;
-      wireguardPublicKey = publicKeys.trolltop_wireguard;
-    };
-    # Void's laptop
-    void-mendax = {
-      name = "void-mendax";
-      address = 12;
-      wireguardPublicKey = publicKeys.void-mendax_wireguard;
-    };
-    void-hortorum = {
-      name = "void-hortorum";
-      address = 13;
-      wireguardPublicKey = publicKeys.void-hortorum_wireguard;
     };
     glouble = {
       name = "glouble";
@@ -93,7 +64,6 @@ in
       staticIp4 = "159.195.88.96";
       staticIp6 = "2a03:4000:20:19d::beef:face";
       wireguardPublicKey = publicKeys.glouble_wireguard;
-      trusted = true;
       sshPublicKey = publicKeys.glouble;
     };
     # MARKER_MACHINE_CONFIGURATIONS
@@ -109,6 +79,12 @@ in
       };
       primary = "blanderdash";
     };
+
+    # The unmanaged machines reach the mesh through kashenblade.
+    vpn.gateway = "kashenblade";
+
+    # The dn42 peering router. Off for now.
+    dn42.host = null;
 
     monitoring.host = "kashenblade";
     bird-lg.host = "blanderdash";

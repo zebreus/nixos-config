@@ -9,7 +9,7 @@ let
       runtimeInputs = [ pkgs.deno ];
 
       text = ''
-        deno run --allow-net --allow-env=PORT ${../../../resources/essenjetzt.ts}
+        deno run --allow-net --allow-env=PORT ${./essenjetzt.ts}
       '';
     };
 in
@@ -50,7 +50,7 @@ in
           };
 
           documentation = [
-            "https://github.com/zebreus/nixos-config/blob/main/resources/essenjetzt.ts"
+            "https://github.com/zebreus/nixos-config/blob/main/modules/services/essen-jetzt/essenjetzt.ts"
           ];
         };
       };

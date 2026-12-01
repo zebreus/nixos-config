@@ -1,12 +1,13 @@
 # The meta service declarations. Imported by modules/helpers/machines.nix, so
-# they exist wherever the meta config (machines.nix) is used, even without the
-# service modules themselves (e.g. the exported vpn module).
+# they exist wherever the meta config (machines.nix), which sets every
+# meta.services.<svc>, is used.
 {
   imports = [
     ./backup/meta.nix
     ./besserestrichliste/meta.nix
     ./bird-lg/meta.nix
     ./chaosdarmstadt/meta.nix
+    ./dn42/meta.nix
     ./dns/meta.nix
     ./essen-jetzt/meta.nix
     ./event/meta.nix
@@ -22,5 +23,6 @@
     ./photos/meta.nix
     ./rudelshopping/meta.nix
     ./suckmore-org/meta.nix
+    ./vpn/meta.nix
   ];
 }

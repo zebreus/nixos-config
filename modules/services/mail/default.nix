@@ -122,7 +122,7 @@ in
           smtp_host_lookup = [ "native" "dns" ];
 
           # Some customized error messages
-          bounce_template_file = "${../../../resources/bounce.cf}";
+          bounce_template_file = "${./bounce.cf}";
         };
 
         services.rspamd.extraConfig = ''
@@ -165,5 +165,9 @@ in
     services.restic.backups.isocon-mail.timerConfig.OnCalendar = "hourly";
   };
 
-  imports = [ ./dns.nix ];
+  # host-email.nix runs on every machine: its account on the mail server.
+  imports = [
+    ./dns.nix
+    ./host-email.nix
+  ];
 }

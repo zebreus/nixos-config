@@ -107,15 +107,15 @@ in
                 listen = [{ port = 28009; addr = "[::]"; }];
                 root = branded-element-web;
                 locations = {
-                  "= /extra/resources/wirsing.webp" = { alias = ../../../resources/wirsing.webp; };
-                  "= /extra/resources/wirsing-logo.webp" = { alias = ../../../resources/wirsing-logo.webp; };
-                  "= /favicon.ico" = { alias = ../../../resources/wirsing.ico; };
-                  "= /vector-icons/24.97ab000.png" = { alias = ../../../resources/wirsing/24.97ab000.png; };
-                  "= /vector-icons/120.570a7f9.png" = { alias = ../../../resources/wirsing/120.570a7f9.png; };
-                  "= /vector-icons/144.5a63bf2.png" = { alias = ../../../resources/wirsing/144.5a63bf2.png; };
-                  "= /vector-icons/152.1ccdc8a.png" = { alias = ../../../resources/wirsing/152.1ccdc8a.png; };
-                  "= /vector-icons/180.30b915f.png" = { alias = ../../../resources/wirsing/180.30b915f.png; };
-                  "= /vector-icons/512.7ce350d.png" = { alias = ../../../resources/wirsing/512.7ce350d.png; };
+                  "= /extra/resources/wirsing.webp" = { alias = ./wirsing.webp; };
+                  "= /extra/resources/wirsing-logo.webp" = { alias = ./wirsing-logo.webp; };
+                  "= /favicon.ico" = { alias = ./wirsing.ico; };
+                  "= /vector-icons/24.97ab000.png" = { alias = ./vector-icons/24.97ab000.png; };
+                  "= /vector-icons/120.570a7f9.png" = { alias = ./vector-icons/120.570a7f9.png; };
+                  "= /vector-icons/144.5a63bf2.png" = { alias = ./vector-icons/144.5a63bf2.png; };
+                  "= /vector-icons/152.1ccdc8a.png" = { alias = ./vector-icons/152.1ccdc8a.png; };
+                  "= /vector-icons/180.30b915f.png" = { alias = ./vector-icons/180.30b915f.png; };
+                  "= /vector-icons/512.7ce350d.png" = { alias = ./vector-icons/512.7ce350d.png; };
                 };
               };
               ${adminDomain} = {
