@@ -83,8 +83,8 @@ in
     # The unmanaged machines reach the mesh through kashenblade.
     vpn.gateway = "kashenblade";
 
-    # The dn42 peering router. Off for now.
-    dn42.host = null;
+    # The dn42 peering router.
+    dn42.host = "kashenblade";
 
     monitoring.host = "kashenblade";
     bird-lg.host = "blanderdash";
