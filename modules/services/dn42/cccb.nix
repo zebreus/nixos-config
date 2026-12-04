@@ -4,7 +4,7 @@
 # /etc/systemd/network on root@172.23.42.84.
 { lib, config, ... }:
 let
-  peerings = lib.filterAttrs (_: peering: peering.enable && peering ? neighbor) (import ./peerings.nix);
+  peerings = lib.filterAttrs (_: peering: peering.enable && peering ? neighbors) (import ./peerings.nix);
   listenPort = 42055;
 in
 {
@@ -74,24 +74,30 @@ in
       };
     };
 
-    services.bird.config = lib.mkMerge (lib.mapAttrsToList
-      (name: peering: lib.mkAfter (if peering ? prefixes then ''
-        protocol bgp ${name} {
-            local as OWNAS;
-            neighbor ${peering.neighbor} as ${peering.asNumber};
+    # A session per neighbor address, for the routes of its address family.
+    services.bird.config = lib.mkMerge (lib.concatLists (lib.mapAttrsToList
+      (name: peering: map
+        (neighbor:
+          let
+            v6 = lib.hasInfix ":" neighbor;
+            family = if v6 then "6" else "4";
+            accepted = lib.mapAttrs (_: lib.filter (prefix: lib.hasInfix ":" prefix == v6)) peering.prefixes;
+            conditions = lib.mapAttrsToList (origin: prefixes: "(net ~ [ ${lib.concatStringsSep ", " prefixes} ] && bgp_path.last = ${origin})") (lib.filterAttrs (_: prefixes: prefixes != [ ]) accepted);
+          in
+          lib.mkAfter ''
+            protocol bgp ${name}_v${family} {
+                local as OWNAS;
+                neighbor ${neighbor} as ${peering.asNumber};
 
-            ipv6 {
-                table bgp6;
-                next hop self on;
-                import where ${lib.concatStringsSep " || " (lib.mapAttrsToList (origin: prefixes: "(net ~ [ ${lib.concatStringsSep ", " prefixes} ] && bgp_path.last = ${origin})") peering.prefixes)};
-                export where net ~ OWNNETSETv6;
-            };
-        }
-      '' else ''
-        protocol bgp ${name} from dnpeers {
-            neighbor ${peering.neighbor} as ${peering.asNumber};
-        }
-      ''))
-      peerings);
+                ipv${family} {
+                    table bgp${family};
+                    next hop self on;
+                    ${if conditions == [ ] then "import none" else "import where ${lib.concatStringsSep " || " conditions}"};
+                    export where net ~ OWNNETSET${lib.optionalString v6 "v6"};
+                };
+            }
+          '')
+        peering.neighbors)
+      peerings));
   };
 }

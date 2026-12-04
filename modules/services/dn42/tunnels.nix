@@ -2,7 +2,7 @@
 # the CCCB exchange.
 { lib, config, ... }:
 let
-  peerings = lib.filterAttrs (_: peering: peering.enable && !(peering ? neighbor)) (import ./peerings.nix);
+  peerings = lib.filterAttrs (_: peering: peering.enable && !(peering ? neighbors)) (import ./peerings.nix);
   forEachPeering = f: lib.mkMerge (lib.mapAttrsToList f peerings);
 in
 {
