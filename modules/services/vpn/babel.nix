@@ -93,7 +93,7 @@ in
                   accept;
                 };
                 export filter {
-                  if source !~ [RTS_BABEL, RTS_STATIC, RTS_BGP] then {
+                  if source !~ [RTS_BABEL, RTS_STATIC] then {
                     reject;
                   }
 
@@ -109,7 +109,7 @@ in
                   accept;
                 };
                 export filter {
-                  if source !~ [RTS_BABEL, RTS_STATIC, RTS_BGP] then {
+                  if source !~ [RTS_BABEL, RTS_STATIC] then {
                     reject;
                   }
 

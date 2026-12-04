@@ -1,5 +1,5 @@
-# The dn42 peering router: bird's BGP config for the peerings (./tunnels.nix),
-# whose routes babel hands to the rest of the mesh.
+# The dn42 peering router: bird's BGP config for the peerings (./tunnels.nix).
+# The rest of the mesh only learns summary routes for dn42 from it.
 { config, lib, pkgs, ... }:
 let
   thisMachine = config.meta.self;
@@ -130,8 +130,31 @@ in
             };
         }
 
-        # The peerings' routes go to the master table, from which babel hands
-        # them to the mesh. Our own network goes the other way, to the peers.
+        # The rest of the mesh reaches all of dn42 through this router, so
+        # babel carries these summaries instead of the whole BGP table.
+        protocol static {
+            route 172.20.0.0/14 unreachable;
+            route 172.31.0.0/16 unreachable;
+            route 10.0.0.0/8 unreachable;
+
+            ipv4 {
+                import all;
+                export none;
+            };
+        }
+
+        protocol static {
+            route fd00::/8 unreachable;
+
+            ipv6 {
+                import all;
+                export none;
+            };
+        }
+
+        # The peerings' routes go to the master table, from which the kernel
+        # protocol installs them. Our own network goes the other way, to the
+        # peers.
         protocol pipe bgp6_to_master6 {
                 table bgp6;
                 peer table master6;
