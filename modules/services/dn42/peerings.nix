@@ -128,7 +128,7 @@
   };
   decade = {
     enable = true;
-    peerLinkLocal = "fe80::8943:2034:2342";
+    peerLinkLocal = "fe80::706c:6569:6164:6573";
     ownLinkLocal = "fe80::1234:9320";
     asNumber = "4242420069";
 
