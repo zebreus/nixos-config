@@ -75,6 +75,7 @@ in
     };
 
     # A session per neighbor address, for the routes of its address family.
+    # The few routes we take go to the rest of the mesh too.
     services.bird.config = lib.mkMerge (lib.concatLists (lib.mapAttrsToList
       (name: peering: map
         (neighbor:
@@ -92,7 +93,7 @@ in
                 ipv${family} {
                     table bgp${family};
                     next hop self on;
-                    ${if conditions == [ ] then "import none" else "import where ${lib.concatStringsSep " || " conditions}"};
+                    ${if conditions == [ ] then "import none" else "import filter { if ${lib.concatStringsSep " || " conditions} then { to_mesh = true; accept; } reject; }"};
                     export where net ~ OWNNETSET${lib.optionalString v6 "v6"};
                 };
             }

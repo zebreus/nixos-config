@@ -32,6 +32,11 @@ in
 
         router id OWNIP;
 
+        # Babel hands out its own and static routes, and routes of other
+        # protocols marked with this, like the few routes the dn42 router
+        # learns from outside dn42.
+        attribute bool to_mesh;
+
         # Disable automatically generating direct routes to all network interfaces.
         protocol direct {
             disabled;
@@ -93,7 +98,7 @@ in
                   accept;
                 };
                 export filter {
-                  if source !~ [RTS_BABEL, RTS_STATIC] then {
+                  if source !~ [RTS_BABEL, RTS_STATIC] && !defined(to_mesh) then {
                     reject;
                   }
 
@@ -109,7 +114,7 @@ in
                   accept;
                 };
                 export filter {
-                  if source !~ [RTS_BABEL, RTS_STATIC] then {
+                  if source !~ [RTS_BABEL, RTS_STATIC] && !defined(to_mesh) then {
                     reject;
                   }
 
