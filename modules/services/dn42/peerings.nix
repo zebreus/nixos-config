@@ -58,8 +58,11 @@
     publicWireguardKey = "NxHkdwZPVL+3HdrHTFOslUpUckTf0dzEG9qpZ0FTBnA=";
     publicWireguardPort = "1";
   };
+  # Not reachable in dn42: the route collector had no route through
+  # AS4242420611 on any day checked from January 2024 to December 2026, also
+  # not right after we peered in June 2024. It is still registered.
   sebastians = {
-    enable = true;
+    enable = false;
     peerLinkLocal = "fe80::cafe";
     ownLinkLocal = "fe80::beef";
     asNumber = "4242420611";
