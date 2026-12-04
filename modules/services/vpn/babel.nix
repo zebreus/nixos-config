@@ -9,7 +9,7 @@ in
       allowedUDPPorts = [ 6696 ];
     });
 
-    # Some protocol continously accumulates memory until the system runs out of memory. I spend 2 hours trying to debug it but was not able to fix it. So for now we just limit the memory usage for the bird2 service.
+    # Some protocol continously accumulates memory until the system runs out of memory. I spend 2 hours trying to debug it but was not able to fix it. So for now we just limit the memory usage for the bird service.
     # TODO: Find a proper solution
     systemd.services.bird.serviceConfig = {
       MemoryMax = "40%";
