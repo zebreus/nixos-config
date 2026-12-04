@@ -162,13 +162,13 @@ with import ./public-keys.nix;
   "adhd_dn42".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
   "larede01_dn42".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
   "echonet_dn42".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
-  "aprl_dn42".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
   "lgcl_dn42".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
   "ellie_dn42".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
   "tech9_de02_dn42".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
   "stephanj_dn42".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
   "decade_dn42".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
   "zaphyra_dn42".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
+  "cccb_dn42".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
   # MARKER_WIREGUARD_DN42_KEYS
 
   "atuin_key".publicKeys = [ recovery ] ++ workstations;

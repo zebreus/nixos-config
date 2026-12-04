@@ -46,13 +46,13 @@ rec {
   glouble_dkim = "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAu2BxCVVkcQzKELsSFrCrN1zCWRmtc178I2+Fluhxhfs+AbUI2xs9xYvx5Rh6q3/fGJKlzHUOZKqAI2a+nD4YU/qy6tXK5kIqV5KG4R2M2S7myEDWY94ZmOKLhT0HDOdf5o85kksw2G/MePGi++mCdeWGfMniKWSBs0T/JjwDbjip0iQG4MkWOdxCL1Y7eGT9yv/l3hMVx3VNDFuVlNzr4OGTFm3NNYlh8KMm52z9BT8jH47afnQZcxkyGZd+kZyR6HUslpdEwBZdWoOMCxknzGrlZSKiE78wDaP0EF2jeKO0ydjO/u6Aoevbm2PrSqn0dmqEGOjUYEZGdXTSC4dNFlgZ6OYccnks4eBE+gGURLGXAgJ4xd5UlgDY88zR2shnZNOB9esYczAAvavJa2UTbh5Rg+xtFXZ/3u5ciTY6gnRJzmhRo4LpdxLBe20mqdL73XdSlsgv1jL3XTk8d+Ol8reg65oKZpt72Mo+3dcdq+nMZohPByzNxdchQIYL4KaL9Mo24+Qg2cSmUPqts9UCA0KHf9nC1cwoPjpEsyWzvGD9ZqryAmQDtd9ys2V4HNUhqqMbwpAKsSnymZa91TgkDOgh/8TmnyW7eJzM3IA7xK+X45N7d0TX4VBlUE55bJ0G4QwVCt/WSwGVZv3ncCv05KZMyMGSLPJE46a1sQqwdlkCAwEAAQ==";
   # MARKER_VPN_MAIL_DKIM_PUBLIC_KEYS
 
-  aprl_dn42 = "IR9h1sRdPK+yyzOCpy93axXTs4aLbUaVskniguYMIw0=";
   lgcl_dn42 = "jW8LkLPgcCM16I1fUfWrkjP9nP7XguOkjsslPWts2BQ=";
   ellie_dn42 = "l0Vzs8CKYTJooVtkKJlS7WRtSN9umo9EHodv9FnCCko=";
   tech9_de02_dn42 = "khMFUGJIHcuUHJln3PmcSHv1kv+ZR/HmBbRkCI1XGyU=";
   stephanj_dn42 = "vZyOA4Kj+Si9OmakDnEKiS1kWYmjkkui4jdeI+iraSg=";
   decade_dn42 = "7lS7x+2NVx7FQgdN6qpioF8nJn95mBkctv3Gg4h/lDA=";
   zaphyra_dn42 = "vambITMGGpA7kxCRGFlY1X36bevxXYELT/ORNgZ72ms=";
+  cccb_dn42 = "+jxLG8LooX7+mNyaGB0Jd2HfxvAUC9nWMN2dSTjLz30=";
   # MARKER_WIREGUARD_DN42_PUBLIC_KEYS
 
   allMachines = [ glouble prandtl blanderdash sempriaq kashenblade ];

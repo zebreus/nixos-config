@@ -1,7 +1,8 @@
-# A WireGuard tunnel and a BGP session for every enabled peering.
+# A WireGuard tunnel and a BGP session for every enabled peering that isn't on
+# the CCCB exchange.
 { lib, config, ... }:
 let
-  peerings = lib.filterAttrs (_: peering: peering.enable) (import ./peerings.nix);
+  peerings = lib.filterAttrs (_: peering: peering.enable && !(peering ? neighbor)) (import ./peerings.nix);
   forEachPeering = f: lib.mkMerge (lib.mapAttrsToList f peerings);
 in
 {

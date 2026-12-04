@@ -3,7 +3,8 @@ let
   inherit (config.meta.services.dn42) host;
   inherit (import ../dns/helper.nix { inherit lib; }) zoneContent;
   machines = lib.attrValues config.meta.machines;
-  peerings = lib.filterAttrs (_: peering: peering.enable) (import ./peerings.nix);
+  # The names the tunnel peerings connect to.
+  peerings = lib.filterAttrs (_: peering: peering.enable && !(peering ? neighbor)) (import ./peerings.nix);
 
   # A mesh IPv6 address ends in ::<address>, so its last 20 nibbles in the
   # ip6.arpa zone below are the digits of the address, reversed.

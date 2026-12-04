@@ -10,12 +10,13 @@ let
     ${pkgs.curl}/bin/curl -sfSLR {-o,-z}/etc/bird/roa_dn42_v6.conf https://dn42.burble.com/roa/dn42_roa_bird2_6.conf
     ${pkgs.curl}/bin/curl -sfSLR {-o,-z}/etc/bird/roa_dn42.conf https://dn42.burble.com/roa/dn42_roa_bird2_4.conf
     ${config.services.bird.package}/bin/birdc c
-    ${config.services.bird.package}/bin/birdc reload in all
+    ${config.services.bird.package}/bin/birdc reload filters in all
   '';
 in
 {
   # resolver.nix runs on every machine once there is a router.
   imports = [
+    ./cccb.nix
     ./dns.nix
     ./resolver.nix
     ./tunnels.nix

@@ -1,7 +1,9 @@
 # The dn42 peerings of the router (meta.services.dn42). Only the enabled ones
-# get a tunnel, a BGP session and a <name>.dn42 DNS name. The attribute names
-# only use lowercase letters, numbers and underscores, as they name interfaces
-# and bird protocols.
+# get a BGP session. Peerings with a neighbor address are on the CCCB exchange
+# (./cccb.nix), the others get a tunnel and a <name>.dn42 DNS name. Peerings
+# with prefixes aren't in dn42: they may only announce those, and only get our
+# own network. The attribute names only use lowercase letters, numbers and
+# underscores, as they name interfaces and bird protocols.
 {
   echonet = {
     enable = true;
@@ -66,14 +68,16 @@
     publicWireguardPort = "2";
   };
   aprl = {
-    enable = false;
-    peerLinkLocal = "fe80::1442:1";
-    ownLinkLocal = "fe80::1234:9320";
-    asNumber = "4242422593";
-
-    publicWireguardKey = "d/cmokBfb0WatQ+xHxe02YOcrV2vuZtKeJp4H0pseTg=";
-    publicWireguardPort = "29362";
-    # My public key: IR9h1sRdPK+yyzOCpy93axXTs4aLbUaVskniguYMIw0=
+    enable = true;
+    asNumber = "208709";
+    neighbor = "2001:db8:55::251";
+    # The route6 objects of AS208709 in the RIPE database.
+    prefixes = [
+      "2a0e:8f02:2031::/48"
+      "2a0e:8f02:2032::/48"
+      "2a0e:8f02:2038::/48"
+      "2a0e:8f02:2039::/48"
+    ];
   };
   lgcl = {
     enable = true;
