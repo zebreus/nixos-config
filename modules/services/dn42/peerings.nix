@@ -1,9 +1,10 @@
 # The dn42 peerings of the router (meta.services.dn42). Only the enabled ones
 # get a BGP session. Peerings with a neighbor address are on the CCCB exchange
 # (./cccb.nix), the others get a tunnel and a <name>.dn42 DNS name. Peerings
-# with prefixes aren't in dn42: they may only announce those, and only get our
-# own network. The attribute names only use lowercase letters, numbers and
-# underscores, as they name interfaces and bird protocols.
+# with prefixes aren't in dn42: we only take those prefixes from them, by origin
+# AS, and only give them our own network. The attribute names only use
+# lowercase letters, numbers and underscores, as they name interfaces and bird
+# protocols.
 {
   echonet = {
     enable = true;
@@ -67,12 +68,13 @@
     publicWireguardKey = "saICY1kV8JbuPOQNQLtm9TnVP2CuxC0qFSkd69pEKQQ=";
     publicWireguardPort = "2";
   };
-  aprl = {
+  # The route server of the CCCB exchange.
+  cccb_rs = {
     enable = true;
-    asNumber = "208709";
+    asNumber = "64999";
     neighbor = "2001:db8:55::251";
-    # The route6 objects of AS208709 in the RIPE database.
-    prefixes = [
+    # aprl's route6 objects in the RIPE database.
+    prefixes."208709" = [
       "2a0e:8f02:2031::/48"
       "2a0e:8f02:2032::/48"
       "2a0e:8f02:2038::/48"

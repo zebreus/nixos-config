@@ -40,8 +40,9 @@ in
             AllowedIPs = [ "169.254.55.1/32" ];
           }];
         };
-        # Without a parent link the VXLAN can keep the LAN's MTU of 1500, as
-        # its packets are fragmented on their way through the tunnel.
+        # Without a parent link the VXLAN can keep the LAN's MTU of 1500.
+        # Senders of packets that don't fit through the tunnel get an ICMP
+        # "too big" with its MTU of 1370 instead.
         "50-cccb" = {
           netdevConfig = {
             Kind = "vxlan";
@@ -83,7 +84,7 @@ in
             ipv6 {
                 table bgp6;
                 next hop self on;
-                import where net ~ [ ${lib.concatStringsSep ", " peering.prefixes} ] && bgp_path.last = ${peering.asNumber};
+                import where ${lib.concatStringsSep " || " (lib.mapAttrsToList (origin: prefixes: "(net ~ [ ${lib.concatStringsSep ", " prefixes} ] && bgp_path.last = ${origin})") peering.prefixes)};
                 export where net ~ OWNNETSETv6;
             };
         }
