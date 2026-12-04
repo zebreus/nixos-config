@@ -1,4 +1,4 @@
-# The CCCB exchange: a box at the club bridges the exchange LAN into a VXLAN
+# The CCCB exchange: a box at the club bridges the exchange LAN into a GRETAP
 # over WireGuard, so the router sits on the LAN like the other members and
 # peers there directly. The box is a Debian container set up by hand, see
 # /etc/systemd/network on root@172.23.42.84.
@@ -17,10 +17,10 @@ in
 
     networking.firewall = {
       allowedUDPPorts = [ listenPort ];
-      interfaces = {
-        cccb_wg.allowedUDPPorts = [ 4789 ];
-        cccb.allowedTCPPorts = [ 179 ];
-      };
+      interfaces.cccb.allowedTCPPorts = [ 179 ];
+      extraInputRules = ''
+        iifname "cccb_wg" meta l4proto gre accept
+      '';
     };
 
     systemd.network = {
@@ -40,20 +40,19 @@ in
             AllowedIPs = [ "169.254.55.1/32" ];
           }];
         };
-        # Without a parent link the VXLAN can keep the LAN's MTU of 1500.
-        # Senders of packets that don't fit through the tunnel get an ICMP
-        # "too big" with its MTU of 1370 instead.
+        # Without path MTU discovery, frames that don't fit through the
+        # WireGuard tunnel get fragmented, so the LAN keeps its MTU of 1500.
         "50-cccb" = {
           netdevConfig = {
-            Kind = "vxlan";
+            Kind = "gretap";
             Name = "cccb";
             MTUBytes = "1500";
           };
-          vxlanConfig = {
-            VNI = 55;
+          tunnelConfig = {
             Local = "169.254.55.2";
             Remote = "169.254.55.1";
-            DestinationPort = 4789;
+            DiscoverPathMTU = false;
+            IgnoreDontFragment = true;
             Independent = true;
           };
         };
