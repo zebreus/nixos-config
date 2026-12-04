@@ -66,7 +66,7 @@
     publicWireguardPort = "2";
   };
   aprl = {
-    enable = true;
+    enable = false;
     peerLinkLocal = "fe80::1442:1";
     ownLinkLocal = "fe80::1234:9320";
     asNumber = "4242422593";
@@ -88,7 +88,7 @@
     # My AS: 4242421403
   };
   ellie = {
-    enable = true;
+    enable = false;
     peerLinkLocal = "fe80::8943:2034:2342";
     ownLinkLocal = "fe80::1234:9320";
     asNumber = "4242421111";
