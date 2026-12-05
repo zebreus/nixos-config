@@ -79,15 +79,7 @@
     enable = true;
     asNumber = "64999";
     neighbors = [ "10.55.0.251" "2001:db8:55::251" ];
-    prefixes = { };
-  };
-
-  # aprl on the CCCB exchange, who also peers with us directly.
-  aprl = {
-    enable = true;
-    asNumber = "208709";
-    neighbors = [ "10.55.0.13" "2001:db8:55::13" ];
-    # Her route6 objects in the RIPE database.
+    # aprl's route6 objects in the RIPE database.
     prefixes."208709" = [
       "2a0e:8f02:2031::/48"
       "2a0e:8f02:2032::/48"
