@@ -34,7 +34,6 @@ in
         exchangeAddresses = config.systemd.network.networks.cccb.address;
         inherit (config.isocon.bird) address4 address6 gateway4;
       };
-      capabilities = [ "NET_ADMIN" ];
       tcpPorts = [{ port = 179; mode = "global"; ipv4 = true; ipv6 = true; }];
       # The exchange's IPv6 LAN counts as public for pasta.
       outgoingTcpPorts = [{ port = 179; internal = true; } { port = 53; } { port = 443; }];

@@ -119,6 +119,13 @@ in
   };
 
   systemd = {
+    # bird without a kernel protocol only binds port 179, so NET_BIND_SERVICE
+    # from the sandbox is enough. The NixOS unit also asks for NET_ADMIN and
+    # NET_RAW, which the sandbox does not have.
+    services.bird.serviceConfig = {
+      CapabilityBoundingSet = lib.mkForce [ "CAP_NET_BIND_SERVICE" ];
+      AmbientCapabilities = lib.mkForce [ "CAP_NET_BIND_SERVICE" ];
+    };
     # The ROA tables come from the registry before bird starts and then every
     # ten minutes. Nothing persists them, so every start downloads them again.
     timers.dn42-roa = {

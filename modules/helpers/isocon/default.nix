@@ -141,12 +141,6 @@ in
           example = 4;
           description = "Memory in GiB for all of the container's processes together. This includes everything the guest doesn't persist. The guest sees it as its total memory, and each of its tmpfs (/run, /dev/shm, /tmp) and the rest of its root filesystem may fill half of it. When it runs out, the host kills the whole container, which then restarts.";
         };
-        capabilities = lib.mkOption {
-          type = lib.types.listOf lib.types.str;
-          default = [ ];
-          example = [ "NET_ADMIN" ];
-          description = "Capabilities the sandbox has in addition to the common ones, without the CAP_ prefix. Each one opens more of the gVisor kernel to the guest.";
-        };
         address4 = pastaAddress "10.0.2.2";
         gateway4 = pastaAddress "10.0.2.1";
         address6 = pastaAddress "fd00::2";
