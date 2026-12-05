@@ -7,16 +7,18 @@
 # numbers and underscores, as they name interfaces and bird protocols.
 {
   echonet = {
-    enable = true;
+    # Waiting for new peering data from the peer.
+    enable = false;
     peerLinkLocal = "fe80::715";
     ownLinkLocal = "fe80::1234:5678";
     asNumber = "4242420714";
-    publicWireguardEndpoint = "de01.dn42.lare.cc:21403";
+    publicWireguardEndpoint = "opportunity.echonet.red:1403";
     publicWireguardKey = "UrANRZ2S0WzUbo3cCIbT0PP/VAucFFeGLNP3aY/ovyM=";
     publicWireguardPort = "5";
   };
   adhd = {
-    enable = true;
+    # Waiting for new peering data from the peer.
+    enable = false;
     peerLinkLocal = "fe80::497a";
     ownLinkLocal = "fe80::6970:7636";
     asNumber = "4242420575";
@@ -130,7 +132,8 @@
     # our endpoint kashenblade.outside.antibuild.ing:12913.
   };
   stephanj = {
-    enable = true;
+    # Waiting for new peering data from the peer.
+    enable = false;
     peerLinkLocal = "fe80::8943:2034:2342";
     ownLinkLocal = "fe80::1234:9320";
     asNumber = "64674";

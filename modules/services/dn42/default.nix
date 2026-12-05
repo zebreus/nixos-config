@@ -42,7 +42,7 @@ in
 
       services = {
         dn42-roa = {
-          after = [ "network.target" ];
+          after = [ "network.target" "bird.service" ];
           description = "DN42 ROA Updated";
           serviceConfig = {
             Type = "oneshot";
