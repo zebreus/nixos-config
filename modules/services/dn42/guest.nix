@@ -25,8 +25,11 @@ let
           neighbor ${peering.peerLinkLocal}%eth0 as ${peering.asNumber};
           passive on;
 
+          # The import tables let bird revalidate the routes a ROA update
+          # affects by itself (rpki reload).
           ipv4 {
               table bgp4;
+              import table on;
               extended next hop on;
               import filter dn42_import_v4;
               export filter { dn42_export_v4(${peering.ownLinkLocal}); };
@@ -35,6 +38,7 @@ let
 
           ipv6 {
               table bgp6;
+              import table on;
               import filter dn42_import_v6;
               export filter { dn42_export_v6(${peering.ownLinkLocal}); };
               import limit 9000 action block;
@@ -78,8 +82,9 @@ let
     # bird includes them, so it needs them even if a download failed.
     : >> /etc/bird/roa_dn42_v6.conf
     : >> /etc/bird/roa_dn42.conf
-    if ${config.services.bird.package}/bin/birdc c; then
-      ${config.services.bird.package}/bin/birdc reload filters in all
+    # Not before bird runs, which reads them when it starts.
+    if [ -S /run/bird/bird.ctl ]; then
+      ${config.services.bird.package}/bin/birdc configure
     fi
   '';
 in
