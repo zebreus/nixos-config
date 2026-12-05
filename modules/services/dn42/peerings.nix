@@ -97,7 +97,9 @@
     ];
   };
   lgcl = {
-    enable = true;
+    # lgcl doesn't negotiate extended next hop, and its tunnel has no IPv4
+    # address, so no IPv4 route can cross it. Disabled until that changes.
+    enable = false;
     peerLinkLocal = "fe80::4d:6172:6379";
     ownLinkLocal = "fe80::1234:9320";
     asNumber = "4242421825";
