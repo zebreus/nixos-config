@@ -1,5 +1,5 @@
-# A WireGuard tunnel and a BGP session for every enabled peering that isn't on
-# the CCCB exchange.
+# A WireGuard tunnel for every enabled peering that isn't on the CCCB exchange.
+# The container's bird peers over it (./guest.nix).
 { lib, config, ... }:
 let
   peerings = lib.filterAttrs (_: peering: peering.enable && !(peering ? neighbors)) (import ./peerings.nix);
@@ -22,7 +22,9 @@ in
 
     networking.firewall = forEachPeering (networkName: peering: lib.mkMerge [
       {
-        interfaces.${networkName}.allowedTCPPorts = [ 179 ];
+        # pasta forwards the container's bird from port 179 to 30179, which is
+        # the port the firewall sees (../../helpers/isocon).
+        interfaces.${networkName}.allowedTCPPorts = [ 30179 ];
       }
       (lib.mkIf (peering ? publicWireguardPort) {
         allowedUDPPorts = [ (lib.toInt peering.publicWireguardPort) ];
@@ -73,11 +75,5 @@ in
         };
       };
     });
-
-    services.bird.config = forEachPeering (networkName: peering: lib.mkAfter ''
-      protocol bgp ${networkName} from dnpeers {
-          neighbor ${peering.peerLinkLocal}%${networkName} as ${peering.asNumber};
-      }
-    '');
   };
 }

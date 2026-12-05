@@ -4,7 +4,6 @@
 # /etc/systemd/network on root@172.23.42.84.
 { lib, config, ... }:
 let
-  peerings = lib.filterAttrs (_: peering: peering.enable && peering ? neighbors) (import ./peerings.nix);
   listenPort = 42055;
 in
 {
@@ -17,7 +16,9 @@ in
 
     networking.firewall = {
       allowedUDPPorts = [ listenPort ];
-      interfaces.cccb.allowedTCPPorts = [ 179 ];
+      # pasta forwards the container's bird from port 179 to 30179, which is
+      # the port the firewall sees (../../helpers/isocon).
+      interfaces.cccb.allowedTCPPorts = [ 30179 ];
       extraInputRules = ''
         iifname "cccb_wg" meta l4proto gre accept
       '';
@@ -73,32 +74,5 @@ in
         };
       };
     };
-
-    # A session per neighbor address, for the routes of its address family.
-    # The few routes we take go to the rest of the mesh too.
-    services.bird.config = lib.mkMerge (lib.concatLists (lib.mapAttrsToList
-      (name: peering: map
-        (neighbor:
-          let
-            v6 = lib.hasInfix ":" neighbor;
-            family = if v6 then "6" else "4";
-            accepted = lib.mapAttrs (_: lib.filter (prefix: lib.hasInfix ":" prefix == v6)) peering.prefixes;
-            conditions = lib.mapAttrsToList (origin: prefixes: "(net ~ [ ${lib.concatStringsSep ", " prefixes} ] && bgp_path.last = ${origin})") (lib.filterAttrs (_: prefixes: prefixes != [ ]) accepted);
-          in
-          lib.mkAfter ''
-            protocol bgp ${name}_v${family} {
-                local as OWNAS;
-                neighbor ${neighbor} as ${peering.asNumber};
-
-                ipv${family} {
-                    table bgp${family};
-                    next hop self on;
-                    ${if conditions == [ ] then "import none" else "import filter { if ${lib.concatStringsSep " || " conditions} then { to_mesh = true; accept; } reject; }"};
-                    export where net ~ OWNNETSET${lib.optionalString v6 "v6"};
-                };
-            }
-          '')
-        peering.neighbors)
-      peerings));
   };
 }

@@ -16,6 +16,14 @@ let
   cfg = config.isocon;
   inherit (import ./names.nix { inherit lib; }) user units;
 
+  pastaAddress = default: lib.mkOption {
+    type = lib.types.str;
+    readOnly = true;
+    inherit default;
+    internal = true;
+    description = "pasta's address of the container or of its gateway (./network.nix).";
+  };
+
   # A port, or a range of them like "49000-50000".
   portOrRange = lib.types.either lib.types.port (lib.types.strMatching "[0-9]+-[0-9]+");
 
@@ -133,6 +141,16 @@ in
           example = 4;
           description = "Memory in GiB for all of the container's processes together. This includes everything the guest doesn't persist. The guest sees it as its total memory, and each of its tmpfs (/run, /dev/shm, /tmp) and the rest of its root filesystem may fill half of it. When it runs out, the host kills the whole container, which then restarts.";
         };
+        capabilities = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ ];
+          example = [ "NET_ADMIN" ];
+          description = "Capabilities the sandbox has in addition to the common ones, without the CAP_ prefix. Each one opens more of the gVisor kernel to the guest.";
+        };
+        address4 = pastaAddress "10.0.2.2";
+        gateway4 = pastaAddress "10.0.2.1";
+        address6 = pastaAddress "fd00::2";
+        gateway6 = pastaAddress "fd00::1";
       };
     });
   };

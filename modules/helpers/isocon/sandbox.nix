@@ -48,7 +48,7 @@ let
   # sockets) and SYS_BOOT: without it, gVisor's reboot() fails with EPERM, so
   # systemd-shutdown exits the container at the end of a shutdown. With it,
   # reboot() fails with ENOSYS and systemd-shutdown freezes.
-  capabilities = map (c: "CAP_${c}") [
+  capabilities = container: [
     "AUDIT_WRITE"
     "CHOWN"
     "DAC_OVERRIDE"
@@ -68,7 +68,7 @@ let
     "SYS_CHROOT"
     "SYS_NICE"
     "SYS_RESOURCE"
-  ];
+  ] ++ container.capabilities;
 
   bundle = name: container: pkgs.writeTextDir "config.json" (builtins.toJSON {
     ociVersion = "1.0.0";
@@ -78,7 +78,7 @@ let
       env = [ "PATH=/run/current-system/sw/bin" "container=gvisor" ]
         ++ lib.optional (container.credentials != { }) "CREDENTIALS_DIRECTORY=/run/host/credentials";
       cwd = "/";
-      capabilities = lib.genAttrs [ "bounding" "effective" "inheritable" "permitted" ] (_: capabilities);
+      capabilities = lib.genAttrs [ "bounding" "effective" "inheritable" "permitted" ] (_: map (c: "CAP_${c}") (capabilities container));
     };
     root.path = "${runtimeDir name}/rootfs";
     hostname = name;

@@ -68,8 +68,8 @@ let
     exec ${passt}/bin/pasta --quiet --pid /run/${networkDir name}/pasta.pid \
       --userns /proc/$pid/ns/user --netns /proc/$pid/ns/net \
       --config-net --ns-ifname eth0 \
-      --address 10.0.2.2 --netmask 24 --gateway 10.0.2.1 \
-      --address fd00::2 --gateway fd00::1 --no-map-gw --dns none \
+      --address ${container.address4} --netmask 24 --gateway ${container.gateway4} \
+      --address ${container.address6} --gateway ${container.gateway6} --no-map-gw --dns none \
       --no-dhcp --no-dhcpv6 --no-ra --no-splice \
       ${forwardedPorts "tcp" container.tcpPorts} ${forwardedPorts "udp" container.udpPorts} \
       --tcp-ns none --udp-ns none
