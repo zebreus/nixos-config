@@ -169,6 +169,7 @@ with import ./public-keys.nix;
   "decade_dn42".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
   "zaphyra_dn42".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
   "cccb_dn42".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
+  "routedbits_de1_psk_dn42".publicKeys = [ recovery kashenblade blanderdash sempriaq ];
   # MARKER_WIREGUARD_DN42_KEYS
 
   "atuin_key".publicKeys = [ recovery ] ++ workstations;

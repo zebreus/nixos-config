@@ -7,9 +7,14 @@ let
 in
 {
   config = lib.mkIf config.meta.self.dn42.enable {
-    age.secrets = forEachPeering (networkName: _: {
+    age.secrets = forEachPeering (networkName: peering: {
       ${networkName} = {
         name = "${networkName}_dn42";
+        owner = "systemd-network";
+        group = "systemd-network";
+      };
+      "${networkName}_psk" = lib.mkIf (peering.presharedKey or false) {
+        name = "${networkName}_psk_dn42";
         owner = "systemd-network";
         group = "systemd-network";
       };
@@ -48,6 +53,9 @@ in
             }
             (lib.mkIf (peering ? publicWireguardEndpoint) {
               Endpoint = peering.publicWireguardEndpoint;
+            })
+            (lib.mkIf (peering.presharedKey or false) {
+              PresharedKeyFile = config.age.secrets."${networkName}_psk".path;
             })
           ])
         ];
