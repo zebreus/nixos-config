@@ -1,0 +1,59 @@
+--- a/pkg/sentry/socket/unix/transport/connectionless.go
++++ b/pkg/sentry/socket/unix/transport/connectionless.go
+@@ -130,6 +130,35 @@
+ 	return n, notifyFn, err
+ }
+ 
++// DatagramWriterWaiters returns the wait queue that is notified when the
++// receive queue that ep sends to, to's or that of ep's peer if to is nil, has
++// room again. That queue has no fixed writer whose own wait queue it could
++// notify, so a sender blocked on it must wait there. release must be called
++// once done. It returns a nil queue for other endpoints.
++func DatagramWriterWaiters(ctx context.Context, ep Endpoint, to BoundEndpoint) (q *waiter.Queue, release func()) {
++	e, ok := ep.(*connectionlessEndpoint)
++	if !ok {
++		return nil, nil
++	}
++	if to != nil {
++		peer, err := to.UnidirectionalConnect(ctx)
++		if err != nil {
++			return nil, nil
++		}
++		if s, ok := peer.(*queueSender); ok {
++			return s.writeQueue.writerWaiters, func() { peer.Release(ctx) }
++		}
++		peer.Release(ctx)
++		return nil, nil
++	}
++	e.Lock()
++	defer e.Unlock()
++	if s, ok := e.peer.(*queueSender); ok && s.writeQueue.TryIncRef() {
++		return s.writeQueue.writerWaiters, func() { s.writeQueue.DecRef(ctx) }
++	}
++	return nil, nil
++}
++
+ // Type implements Endpoint.Type.
+ func (e *connectionlessEndpoint) Type() linux.SockType {
+ 	return linux.SOCK_DGRAM
+--- a/pkg/sentry/socket/unix/unix.go
++++ b/pkg/sentry/socket/unix/unix.go
+@@ -692,6 +692,18 @@
+ 	s.EventRegister(&e)
+ 	defer s.EventUnregister(&e)
+ 
++	// A datagram receive queue doesn't notify its senders' sockets when it
++	// has room again, so wait on the queue as well.
++	if q, release := transport.DatagramWriterWaiters(t, s.ep, w.To); q != nil {
++		var qe waiter.Entry
++		qe.Init(waiter.ChannelNotifier(ch), waiter.WritableEvents)
++		q.EventRegister(&qe)
++		defer func() {
++			q.EventUnregister(&qe)
++			release()
++		}()
++	}
++
+ 	total := n
+ 	for {
+ 		// Shorten src to reflect bytes previously written.

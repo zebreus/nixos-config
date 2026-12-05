@@ -2,6 +2,10 @@
 # report STATX_ATTR_MOUNT_ROOT, which systemd needs to boot as PID 1 (see the
 # assertion in ./default.nix). Drop this once nixpkgs has such a release, if it
 # also builds the sidecar binaries in bin/gvisor-bin/ that newer runsc needs.
+#
+# The patch wakes senders blocked on a full unix datagram socket, like syslog
+# clients during a burst, once the receiver has read from it. Without it, they
+# wait forever.
 { gvisor, buildGo127Module, fetchFromGitHub }:
 (gvisor.override { buildGoModule = buildGo127Module; }).overrideAttrs (old: rec {
   version = "20261019.0";
@@ -13,6 +17,7 @@
     hash = "sha256-UNQjk9tJAbyxmf/RFNlIJmhjVT9tEI8uv7/GFVkATKA=";
   };
   vendorHash = "sha256-XlmEtU0X/fSzIbe5/UylmfP4Ek2oOqWenzW2VmDoYpU=";
+  patches = old.patches or [ ] ++ [ ./gvisor-dgram-writers.patch ];
 
   subPackages = old.subPackages ++ [ "runsc/cmd/sentry" ];
   # runsc and its sidecars check that they come from the same release.
