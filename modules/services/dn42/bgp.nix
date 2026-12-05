@@ -16,15 +16,15 @@
 
   protocol device {}
 
-  function is_self_net() {
+  function is_self_net() -> bool {
     return net ~ OWNNETSET;
   }
 
-  function is_self_net_v6() {
+  function is_self_net_v6() -> bool {
     return net ~ OWNNETSETv6;
   }
 
-  function is_valid_network() {
+  function is_valid_network() -> bool {
     return net ~ [
       172.20.0.0/14{21,29}, # dn42
       172.20.0.0/24{28,32}, # dn42 Anycast
@@ -38,7 +38,7 @@
     ];
   }
 
-  function is_valid_network_v6() {
+  function is_valid_network_v6() -> bool {
     return net ~ [
       fd00::/8{44,64} # ULA address space as per RFC 4193
     ];
