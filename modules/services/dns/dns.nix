@@ -91,7 +91,18 @@ let
   reverseLabel = machine: reverseNibbles (lib.fixedWidthString 20 "0" (toString machine.address));
   reverse4 = "128/27.${lib.concatStringsSep "." (lib.reverseList (lib.splitString "." ipv4Prefix))}";
 
-  dn42Zones = {
+  # The dn42 zones we are authoritative for. Only their nameservers differ, so
+  # they get the same zone records as the public ones from their own list.
+  dn42Zones = [
+    "antibuilding.dn42"
+    "zebreus.dn42"
+    "${reverse6}.ip6.arpa"
+    "${reverse4}.in-addr.arpa"
+  ];
+
+  # The records of the dn42 zones. dn42's names are the mesh's own, so the
+  # machines are already at their addresses there. Any service may add more.
+  dn42Records = {
     "antibuilding.dn42" = meshRecords;
     "zebreus.dn42" = "";
     "${reverse6}.ip6.arpa" = lib.concatMapStrings
@@ -105,17 +116,14 @@ let
       '')
       machines;
   };
-
-  # Every dn42 zone gets the prologue of a zone we are authoritative for, with
-  # the nameservers under their dn42 names.
-  dn42ZoneContent = lib.mapAttrs
-    (zone: records: lib.mkMerge [ (zoneContent zone dn42Nameservers) records ])
-    dn42Zones;
 in
 {
   config.modules.dns.zones = lib.mkMerge [
     # Every public zone gets the records all our zones share.
     (lib.genAttrs managedZones (zone: zoneContent zone nameservers))
+    # So do the dn42 zones, with the nameservers under their dn42 names.
+    (lib.genAttrs dn42Zones (zone: zoneContent zone dn42Nameservers))
+    dn42Records
 
     {
       ${config.modules.dns.mainDomain} = lib.mkMerge [
@@ -174,9 +182,5 @@ in
         @ IN TXT ${quoteTxtEntry "google-site-verification=N11GiQq5grX82UY2Ik0dn4AQ7NpFd4dl_Sg2G2BYrvU"}
       '';
     }
-
-    # The dn42 zones are ours like the public ones; only their nameservers
-    # live in dn42.
-    (lib.optionalAttrs (config.meta.services.dn42.host != null) dn42ZoneContent)
   ];
 }
