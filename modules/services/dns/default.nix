@@ -3,8 +3,8 @@
     ./common.nix
     ./externally-managed.nix
     ./knot.nix
-    ./machines.nix
     ./root.nix
-    ./voidspace.nix
+    ./root.nix
+    ./machines.nix
   ];
 }

@@ -58,6 +58,5 @@ rec {
   allMachines = [ glouble prandtl blanderdash sempriaq kashenblade ];
   workstations = [ prandtl ];
   dnsServers = [ kashenblade blanderdash sempriaq ];
-  primaryDnsServers = [ blanderdash ];
   mailServers = [ blanderdash sempriaq ];
 }
