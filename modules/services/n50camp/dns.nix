@@ -27,7 +27,12 @@ let
         (name: ''
           ${label} IN NS ${config.meta.machines.${name}.dns.name}.${config.modules.dns.mainDomain}.
         '')
-        (builtins.attrNames config.meta.services.dns.hosts);
+        (builtins.attrNames config.meta.services.dns.hosts) + ''
+        ; The DS of the zone's key-signing key, as knot made it on the primary
+        ; (the key tag is the one in the zone's RRSIGs). It has to be updated
+        ; if the primary ever makes new keys.
+        ${label} IN DS 18541 13 2 FEC0C9C609DA438AF67F1E1FD7AA642E871C070948B3767BBCF79D9761132973;
+      '';
 
   # The same set of records is published under every base domain and the
   # primary base domain, so all names resolve to the event server. The host
