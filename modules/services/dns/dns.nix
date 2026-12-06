@@ -9,6 +9,15 @@ let
   serversWithStaticIpv4 = lib.filter (machine: machine.staticIp4 != null) machines;
   serversWithStaticIpv6 = lib.filter (machine: machine.staticIp6 != null) machines;
 
+  # Every machine under its own name, at its mesh addresses. Valid in any zone
+  # whose origin these names belong to, public or dn42.
+  meshRecords = lib.concatMapStrings
+    (machine: ''
+      ${machine.name} IN AAAA ${machine.antibuildingIp6}
+      ${machine.name} IN A ${machine.antibuildingIp4}
+    '')
+    machines;
+
   # Our network in dn42: the machines under their dn42 names at their mesh
   # addresses, served by our nameservers under their dn42 names, also at their
   # mesh addresses.
@@ -31,12 +40,7 @@ let
   reverse4 = "128/27.${lib.concatStringsSep "." (lib.reverseList (lib.splitString "." ipv4Prefix))}";
 
   dn42Zones = {
-    "antibuilding.dn42" = lib.concatMapStrings
-      (machine: ''
-        ${machine.name} IN AAAA ${machine.antibuildingIp6}
-        ${machine.name} IN A ${machine.antibuildingIp4}
-      '')
-      machines;
+    "antibuilding.dn42" = meshRecords;
     "zebreus.dn42" = "";
     "${reverse6}.ip6.arpa" = lib.concatMapStrings
       (machine: ''
@@ -79,13 +83,7 @@ in
           '')
           serversWithStaticIpv6)
         ++
-        (builtins.map
-          (machine: ''
-            ; Internal for ${machine.name}
-            ${machine.name} IN AAAA ${machine.antibuildingIp6}
-            ${machine.name} IN A ${machine.antibuildingIp4}
-          '')
-          machines)
+        [ meshRecords ]
         );
     }
 
