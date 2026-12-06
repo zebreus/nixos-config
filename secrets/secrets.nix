@@ -82,8 +82,8 @@ with import ./public-keys.nix;
   "lennart_prandtl_restic_password".publicKeys = [ recovery prandtl lennart ];
   "besserestrichliste_restic_password".publicKeys = [ recovery blanderdash lennart ];
   "matrix-wirsing_restic_password".publicKeys = [ recovery kashenblade lennart ];
-  "n50camp_restic_password".publicKeys = [ recovery blanderdash lennart ];
-  "darmfest_restic_password".publicKeys = [ recovery blanderdash lennart ];
+  "event-n50camp_restic_password".publicKeys = [ recovery blanderdash lennart ];
+  "event-darmfest_restic_password".publicKeys = [ recovery blanderdash lennart ];
   # MARKER_RESTIC_SECRETS
 
   # This is secret because it contains information about the infrastructure of other people
