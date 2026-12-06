@@ -6,10 +6,6 @@
     settings.Resolve = {
       DNS = "[::1]:54";
       DNSStubListener = true;
-      FallbackDns = [
-        "9.9.9.9"
-        "1.1.1.1"
-      ];
     };
   };
   networking.resolvconf.useLocalResolver = true;
