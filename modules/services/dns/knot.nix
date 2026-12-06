@@ -1,19 +1,12 @@
 { lib, config, pkgs, ... }:
 let
-  primaryName = config.meta.services.dns.primary;
   # The authoritative DNS servers are exactly the hosts assigned to the dns
-  # service; the primary is named directly by the service.
-  machinesThatAreAuthoritativeDnsServers = builtins.map
-    (name:
-      let machine = config.meta.machines.${name}; in
-      machine // {
-        ips = ([ "${machine.antibuildingIp6}" ] ++
-        (if machine.staticIp4 != null then [ "${machine.staticIp4}" ] else [ ]) ++
-        (if machine.staticIp6 != null then [ "${machine.staticIp6}" ] else [ ]));
-      })
-    (builtins.attrNames config.meta.services.dns.hosts);
-  primaryServers = lib.filter (machine: machine.name == primaryName) machinesThatAreAuthoritativeDnsServers;
-  secondaryServers = lib.filter (machine: machine.name != primaryName) machinesThatAreAuthoritativeDnsServers;
+  # service. They answer on all their addresses, and talk to each other over
+  # the mesh first.
+  servers = map (name: config.meta.machines.${name}) (builtins.attrNames config.meta.services.dns.hosts);
+  addresses = machine: lib.filter (address: address != null)
+    [ machine.antibuildingIp6 machine.antibuildingIp4 machine.staticIp6 machine.staticIp4 ];
+  secondaries = lib.filter (machine: machine.dns.secondary) servers;
   thisServer = config.meta.self;
 
   knotZonesEnv = pkgs.buildEnv {
@@ -43,91 +36,66 @@ in
     };
   };
 
-  config = lib.mkIf thisServer.dns.enable
-    {
-      age.secrets.knot_transport_key = {
-        owner = "knot";
-        group = "knot";
-        mode = "0400";
-      };
+  config = lib.mkIf thisServer.dns.enable {
+    age.secrets.knot_transport_key = {
+      owner = "knot";
+      group = "knot";
+      mode = "0400";
+    };
 
-      networking.firewall.allowedTCPPorts = [ 53 ];
-      networking.firewall.allowedUDPPorts = [ 53 ];
-      services.knot = {
-        enable = true;
-        keyFiles = [ config.age.secrets.knot_transport_key.path ];
-        settings =
-          {
-            remote = builtins.map
-              # TODO: Verify that autodiscovery works like this
-              (machine: {
-                id = machine.name;
-                key = "knot_transfer_key";
-                address = builtins.map (ip: "${ip}@53") machine.ips;
-              })
-              machinesThatAreAuthoritativeDnsServers;
+    networking.firewall.allowedTCPPorts = [ 53 ];
+    networking.firewall.allowedUDPPorts = [ 53 ];
+    services.knot = {
+      enable = true;
+      keyFiles = [ config.age.secrets.knot_transport_key.path ];
+      settings = {
+        remote = map
+          (machine: {
+            id = machine.name;
+            key = "knot_transfer_key";
+            address = map (address: "${address}@53") (addresses machine);
+          })
+          servers;
 
-            server = {
-              listen = builtins.map (addr: "${addr}@53") (builtins.filter
-                (e: e != null)
-                [ thisServer.staticIp4 thisServer.staticIp6 "${thisServer.antibuildingIp6}" ]);
-            };
-            log.syslog.any = "info";
-            template.default = {
-              # Input-only zone files
-              # https://www.knot-dns.cz/docs/2.8/html/operation.html#example-3
-              # prevents modification of the zonefiles, since the zonefiles are immutable
-              zonefile-sync = -1;
-            };
-            acl = [
-              {
-                id = "transfer_antibuilding";
-                key = "knot_transfer_key";
-                address = builtins.concatMap (machine: machine.ips) (secondaryServers ++ primaryServers);
-                action = [ "transfer" ];
-              }
-              {
-                id = "notify_antibuilding";
-                key = "knot_transfer_key";
-                address = builtins.concatMap (machine: machine.ips) (secondaryServers ++ primaryServers);
-                action = [ "notify" ];
-              }
-            ];
-            policy = [
-              {
-                id = "normal-signatures";
-                signing-threads = 2;
-                algorithm = "ECDSAP256SHA256";
-                zsk-lifetime = "17d";
-                ksk-lifetime = "0";
-                reproducible-signing = true;
-              }
-            ];
+        server.listen = map (address: "${address}@53") (addresses thisServer);
+        log.syslog.any = "info";
+        # The zone files are in the store, so knot never writes them.
+        template.default.zonefile-sync = -1;
 
-            zone = (lib.mapAttrs
-              (name: _: (if thisServer.dns.primary then {
-                storage = knotZonesEnv;
-                file = "${name}.zone";
-                notify = builtins.map (machine: machine.name) secondaryServers;
-                acl = [ "transfer_antibuilding" ];
-                dnssec-signing = true;
-                dnssec-policy = "normal-signatures";
+        # The secondaries pull the zones from the primary when it notifies them.
+        acl = [{
+          id = "antibuilding";
+          key = "knot_transfer_key";
+          address = lib.concatMap addresses servers;
+          action = [ "transfer" "notify" ];
+        }];
+        policy = [{
+          id = "normal-signatures";
+          signing-threads = 2;
+          algorithm = "ECDSAP256SHA256";
+          zsk-lifetime = "17d";
+          ksk-lifetime = "0";
+          reproducible-signing = true;
+        }];
 
-                zonefile-load = "difference-no-serial";
-                journal-content = "all";
-                serial-policy = "dateserial";
-              } else {
-                storage = knotZonesEnv;
-                file = "${name}.zone";
-                master = builtins.map (machine: machine.name) primaryServers;
-                acl = [ "notify_antibuilding" ];
-                dnssec-signing = false;
-
-                zonefile-load = "none";
-                journal-content = "all";
-              }))
-              config.modules.dns.zones);
-          };
+        zone = lib.mapAttrs
+          (name: _: {
+            acl = [ "antibuilding" ];
+            journal-content = "all";
+          } // (if thisServer.dns.primary then {
+            storage = knotZonesEnv;
+            file = "${name}.zone";
+            zonefile-load = "difference-no-serial";
+            serial-policy = "dateserial";
+            notify = map (machine: machine.name) secondaries;
+            dnssec-signing = true;
+            dnssec-policy = "normal-signatures";
+          } else {
+            master = [ config.meta.services.dns.primary ];
+            zonefile-load = "none";
+          }))
+          config.modules.dns.zones;
       };
     };
+  };
 }
