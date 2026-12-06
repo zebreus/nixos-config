@@ -1,11 +1,16 @@
 { lib, config, ... }:
 let
   inherit (import ./helper.nix { inherit lib; }) zoneContent;
-  # The authoritative DNS servers are exactly the hosts assigned to the dns service.
-  machinesThatAreAuthoritativeDnsServers = builtins.map
-    (name: config.meta.machines.${name})
+  # Our nameservers, by their names in the main domain.
+  nameservers = map
+    (name:
+      let machine = config.meta.machines.${name}; in {
+        name = "${machine.dns.name}.${config.modules.dns.mainDomain}";
+        ip4 = machine.staticIp4;
+        ip6 = machine.staticIp6;
+        inherit (machine.dns) primary;
+      })
     (builtins.attrNames config.meta.services.dns.hosts);
-  thisServer = config.meta.self;
 
   managedZones = [
     config.meta.domain
@@ -38,15 +43,7 @@ let
     # Parody of suckless.org (see services/suckmore-org/dns.nix)
     "suckmore.org"
   ];
-
 in
 {
-  config.modules.dns.zones = lib.mkIf thisServer.dns.enable (lib.genAttrs managedZones (zone: zoneContent zone (map
-    (machine: {
-      name = machine.dns.name + "." + config.modules.dns.mainDomain;
-      ip4 = machine.staticIp4;
-      ip6 = machine.staticIp6;
-      primary = machine.dns.primary;
-    })
-    machinesThatAreAuthoritativeDnsServers)));
+  config.modules.dns.zones = lib.genAttrs managedZones (zone: zoneContent zone nameservers);
 }

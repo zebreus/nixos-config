@@ -129,6 +129,6 @@ in
       '';
     };
 
-    modules.dns.zones = lib.mkIf config.meta.self.dns.enable (lib.mapAttrs (zone: records: lib.mkMerge [ (zoneContent zone nameservers) records ]) zones);
+    modules.dns.zones = lib.mapAttrs (zone: records: lib.mkMerge [ (zoneContent zone nameservers) records ]) zones;
   };
 }

@@ -3,7 +3,6 @@ let
   publicKeys = import ../../../secrets/public-keys.nix;
   inherit (import ../dns/helper.nix { inherit lib; }) quoteTxtEntry;
 
-  thisServer = config.meta.self;
 
   machinesThatCanReceiveMail = config.meta.managedMachines;
 
@@ -12,7 +11,7 @@ let
   mailServer = config.meta.machines.${mailHost};
 in
 {
-  config.modules.dns.zones = lib.mkIf thisServer.dns.enable ({
+  config.modules.dns.zones = {
     # Used for infrastructure and internal names
     ${config.meta.domain} = ''
       ; Records for mail
@@ -80,6 +79,5 @@ in
       _imap._tcp IN SRV 0 0 0 .
       _imaps._tcp IN SRV 0 5 993 mail.zebre.us.
     '';
-  });
-
+  };
 }
