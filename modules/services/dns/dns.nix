@@ -100,10 +100,8 @@ let
     "${reverse4}.in-addr.arpa"
   ];
 
-  # The records of the dn42 zones. dn42's names are the mesh's own, so the
-  # machines are already at their addresses there. Any service may add more.
+  # The records of the other dn42 zones. Any service may add more.
   dn42Records = {
-    "antibuilding.dn42" = meshRecords;
     "zebreus.dn42" = "";
     "${reverse6}.ip6.arpa" = lib.concatMapStrings
       (machine: ''
@@ -131,6 +129,15 @@ in
           ; Public and internal entry for each machine
         ''
         outsideRecords
+        meshRecords
+      ];
+    }
+
+    {
+      "antibuilding.dn42" = lib.mkMerge [
+        ''
+          ; Every machine, at its mesh addresses
+        ''
         meshRecords
       ];
     }
