@@ -2,9 +2,10 @@
 # WireGuard tunnel to the router, so the router reaches the members there at
 # their own addresses. The box has no exchange address itself: it routes
 # 2001:db8:55::/64 to the LAN and our addresses back to us, and answers
-# neighbor discovery for our address, which is the next hop of our routes. It
-# is a Debian container set up by hand, see /etc/systemd/network on
-# root@172.23.42.84.
+# neighbor discovery for our address, which is the next hop of our routes.
+# Packets to us that are only meant to go one hop, like the route server's BGP,
+# get a second one there. It is a Debian container set up by hand, see
+# /etc/systemd/network on root@172.23.42.84.
 { lib, config, ... }:
 let
   listenPort = 42055;
