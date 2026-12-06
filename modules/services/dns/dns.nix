@@ -6,8 +6,14 @@ let
   inherit (config.meta) ipv4Prefix ipv6Prefix;
 
   machines = lib.attrValues config.meta.machines;
-  serversWithStaticIpv4 = lib.filter (machine: machine.staticIp4 != null) machines;
-  serversWithStaticIpv6 = lib.filter (machine: machine.staticIp6 != null) machines;
+
+  # The public addresses of the machines that have them.
+  outsideRecords = lib.concatMapStrings
+    (machine:
+      lib.optionalString (machine.staticIp4 != null) "${machine.name}.outside IN A ${machine.staticIp4}\n"
+      + lib.optionalString (machine.staticIp6 != null) "${machine.name}.outside IN AAAA ${machine.staticIp6}\n"
+    )
+    machines;
 
   # Every machine under its own name, at its mesh addresses. Valid in any zone
   # whose origin these names belong to, public or dn42.
@@ -63,28 +69,13 @@ in
 {
   config.modules.dns.zones = lib.mkMerge [
     {
-      ${config.modules.dns.mainDomain} = lib.mkMerge
-        ([
-          ''
-            ; Records for globally reachable static ips
-          ''
-        ] ++
-        (builtins.map
-          (machine: ''
-            ; Public ipv4 entry for ${machine.name}
-            ${machine.name}.outside IN A ${machine.staticIp4}
-          '')
-          serversWithStaticIpv4)
-        ++
-        (builtins.map
-          (machine: ''
-            ; Public ipv6 entry for ${machine.name}
-            ${machine.name}.outside IN AAAA ${machine.staticIp6}
-          '')
-          serversWithStaticIpv6)
-        ++
-        [ meshRecords ]
-        );
+      ${config.modules.dns.mainDomain} = lib.mkMerge [
+        ''
+          ; Public and internal entry for each machine
+        ''
+        outsideRecords
+        meshRecords
+      ];
     }
 
     {
