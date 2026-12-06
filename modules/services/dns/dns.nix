@@ -100,9 +100,9 @@ let
     "${reverse4}.in-addr.arpa"
   ];
 
-  # The records of the other dn42 zones. Any service may add more.
-  dn42Records = {
-    "zebreus.dn42" = "";
+  # PTR records for the mesh's addresses; the other dn42 zones' content is
+  # defined above.
+  reverseRecords = {
     "${reverse6}.ip6.arpa" = lib.concatMapStrings
       (machine: ''
         ${reverseLabel machine} PTR ${machine.name}.antibuilding.dn42.
@@ -121,7 +121,7 @@ in
     (lib.genAttrs managedZones (zone: zoneContent zone nameservers))
     # So do the dn42 zones, with the nameservers under their dn42 names.
     (lib.genAttrs dn42Zones (zone: zoneContent zone dn42Nameservers))
-    dn42Records
+    reverseRecords
 
     {
       ${config.modules.dns.mainDomain} = lib.mkMerge [
