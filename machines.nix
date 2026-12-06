@@ -87,6 +87,7 @@ in
     dn42.host = "kashenblade";
 
     monitoring.host = "kashenblade";
+    homepage.host = "kashenblade";
     bird-lg.host = "blanderdash";
 
     ollama.hosts = [ "prandtl" ];

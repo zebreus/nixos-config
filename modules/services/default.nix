@@ -10,6 +10,7 @@
     ./essen-jetzt
     ./event
     ./gulasch-sites
+    ./homepage
     ./homeassistant
     ./mail
     ./matrix-zebreus

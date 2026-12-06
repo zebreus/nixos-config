@@ -12,6 +12,7 @@
     ./essen-jetzt/meta.nix
     ./event/meta.nix
     ./gulasch-sites/meta.nix
+    ./homepage/meta.nix
     ./homeassistant/meta.nix
     ./mail/meta.nix
     ./matrix-zebreus/meta.nix

@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Antibuilding</title>
+  <meta name="description" content="Standing instructions for visitors, couriers and packets of the Antibuilding, AS4242421403 in dn42.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23f1ead8'/%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%23a3271f' stroke-width='2.5'/%3E%3Ctext x='16' y='22' font-family='monospace' font-weight='bold' font-size='17' text-anchor='middle' fill='%23a3271f'%3EA%3C/text%3E%3C/svg%3E">
+  <style>
+    @font-face {
+      font-family: "Courier Prime";
+      src: url("/fonts/CourierPrime-Regular.ttf") format("truetype");
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Courier Prime";
+      src: url("/fonts/CourierPrime-Bold.ttf") format("truetype");
+      font-weight: 700;
+      font-display: swap;
+    }
+
+    :root {
+      --desk: #27332c;
+      --paper: #f1ead8;
+      --paper-edge: #e3d7b8;
+      --ink: #26231e;
+      --ink-soft: #5d564a;
+      --rule: #c9b98f;
+      --stamp: #a3271f;
+      --seal: #2c4a86;
+      --brass-light: #e2c16e;
+      --brass-dark: #9c7a2a;
+      --redaction: #1b1a17;
+      --reveal: #f6e27a;
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --desk: #101512;
+        --paper: #2a2722;
+        --paper-edge: #1f1d19;
+        --ink: #e6dcc4;
+        --ink-soft: #a99f8a;
+        --rule: #4a4438;
+        --stamp: #e0584c;
+        --seal: #7f9fe0;
+        --brass-light: #c9a44c;
+        --brass-dark: #7d6020;
+        --redaction: #0c0b0a;
+        --reveal: #5c4f12;
+        color-scheme: dark;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      background: var(--desk);
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 3rem 1rem 4rem;
+      background:
+        radial-gradient(ellipse at 50% 0%, rgb(255 255 255 / 0.07), transparent 60%),
+        radial-gradient(ellipse at 50% 100%, rgb(0 0 0 / 0.35), transparent 70%),
+        var(--desk);
+      color: var(--ink);
+      font-family: "Courier Prime", "Courier New", "Nimbus Mono PS", Courier, monospace;
+      font-size: 1.0625rem;
+      line-height: 1.6;
+    }
+
+    .sheet {
+      position: relative;
+      max-width: 46rem;
+      margin: 0 auto;
+      padding: 3.5rem 3.5rem 3rem 4.5rem;
+      background-color: var(--paper);
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .36 0 0 0 0 .2 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+        radial-gradient(ellipse at 0% 0%, rgb(255 255 255 / 0.35), transparent 55%),
+        radial-gradient(ellipse at 100% 100%, var(--paper-edge), transparent 65%);
+      box-shadow:
+        0 1px 0 rgb(255 255 255 / 0.15) inset,
+        0 2px 4px rgb(0 0 0 / 0.3),
+        0 18px 40px rgb(0 0 0 / 0.45);
+    }
+
+    /* Holes from the file punch, at the sheet's top and bottom edges. */
+    .sheet::before {
+      content: "";
+      position: absolute;
+      left: 1.5rem;
+      top: 2.2rem;
+      bottom: 2.2rem;
+      width: 0.9rem;
+      background:
+        radial-gradient(circle, var(--desk) 0.42rem, transparent 0.47rem) top left / 0.9rem 0.9rem no-repeat,
+        radial-gradient(circle, var(--desk) 0.42rem, transparent 0.47rem) bottom left / 0.9rem 0.9rem no-repeat;
+      pointer-events: none;
+    }
+
+    .clip {
+      position: absolute;
+      top: -1.4rem;
+      left: 6rem;
+      width: 1.6rem;
+      height: 5.2rem;
+      color: #8d969c;
+      filter: drop-shadow(1px 2px 1px rgb(0 0 0 / 0.35));
+    }
+
+    .register {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.25rem 1.5rem;
+      margin: 0 0 2.5rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--rule);
+      color: var(--ink-soft);
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .letterhead {
+      position: relative;
+      margin-bottom: 2.5rem;
+    }
+
+    .issuer {
+      margin: 0;
+      color: var(--ink-soft);
+      font-size: 0.85rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0.35rem 0 0.25rem;
+      font-size: clamp(2rem, 7vw, 3.1rem);
+      line-height: 1.05;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .subtitle {
+      margin: 0;
+      max-width: 26rem;
+      font-style: italic;
+    }
+
+    .stamp {
+      position: absolute;
+      top: -0.6rem;
+      right: -0.5rem;
+      padding: 0.2rem 0.7rem;
+      border: 0.22rem double var(--stamp);
+      border-radius: 0.3rem;
+      color: var(--stamp);
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      transform: rotate(9deg);
+      opacity: 0.85;
+      filter: url(#worn);
+      pointer-events: none;
+    }
+
+    .seal {
+      position: absolute;
+      right: 0.5rem;
+      bottom: -3.2rem;
+      width: 7.5rem;
+      height: 7.5rem;
+      color: var(--seal);
+      opacity: 0.7;
+      transform: rotate(-14deg);
+      filter: url(#worn);
+      pointer-events: none;
+    }
+
+    .articles {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      counter-reset: article;
+    }
+
+    .articles > li {
+      counter-increment: article;
+      margin-bottom: 1.6rem;
+    }
+
+    h2 {
+      margin: 0 0 0.4rem;
+      font-size: 1rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .articles h2::before {
+      content: "Art. " counter(article) " \2014 ";
+      color: var(--ink-soft);
+    }
+
+    p {
+      margin: 0 0 0.8rem;
+    }
+
+    a {
+      color: inherit;
+      text-decoration-color: var(--stamp);
+      text-decoration-thickness: 0.1em;
+      text-underline-offset: 0.18em;
+    }
+
+    a:hover,
+    a:focus-visible {
+      color: var(--stamp);
+    }
+
+    .redacted {
+      padding: 0 0.15em;
+      background: var(--redaction);
+      color: transparent;
+      border-radius: 0.1em;
+      cursor: help;
+      transition: background-color 0.4s, color 0.4s;
+      -webkit-box-decoration-break: clone;
+      box-decoration-break: clone;
+    }
+
+    .redacted:hover,
+    .redacted:focus {
+      background: var(--reveal);
+      color: var(--ink);
+      outline: none;
+    }
+
+    .directory {
+      margin-top: 2.6rem;
+      padding-top: 1.8rem;
+      border-top: 1px dashed var(--rule);
+    }
+
+    .directory > p {
+      color: var(--ink-soft);
+      font-size: 0.9rem;
+    }
+
+    .doors {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+      gap: 1rem;
+      margin: 1.2rem 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .doors li {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.35rem;
+      min-height: 9.5rem;
+      padding: 0.9rem 0.6rem 0.8rem;
+      border: 2px solid var(--ink);
+      border-bottom-width: 4px;
+      border-radius: 0.5rem 0.5rem 0 0;
+      background: linear-gradient(transparent 62%, rgb(0 0 0 / 0.05));
+      text-align: center;
+    }
+
+    /* The door knob. */
+    .doors li::after {
+      content: "";
+      position: absolute;
+      right: 0.55rem;
+      top: 58%;
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, var(--brass-light), var(--brass-dark));
+    }
+
+    .plate {
+      padding: 0.05rem 0.55rem;
+      border-radius: 0.2rem;
+      background: linear-gradient(var(--brass-light), var(--brass-dark));
+      color: #2b2112;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      box-shadow: 0 1px 1px rgb(0 0 0 / 0.3);
+    }
+
+    .doors b {
+      margin-top: 0.4rem;
+      font-size: 0.95rem;
+      letter-spacing: 0.04em;
+      word-break: break-word;
+    }
+
+    .doors code {
+      color: var(--ink-soft);
+      font-family: inherit;
+      font-size: 0.78rem;
+    }
+
+    footer {
+      margin-top: 3rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--rule);
+      color: var(--ink-soft);
+      font-size: 0.8rem;
+    }
+
+    footer p {
+      margin-bottom: 0.4rem;
+    }
+
+    @media (max-width: 40rem) {
+      body {
+        padding: 1.5rem 0 2rem;
+      }
+      .sheet {
+        padding: 2.5rem 1rem 2rem 2.4rem;
+      }
+      .sheet::before {
+        left: 0.7rem;
+      }
+      .clip {
+        left: 3.5rem;
+      }
+      /* The stamp needs a line of its own above the letterhead, and the seal
+         the open space below it. */
+      .letterhead {
+        padding-top: 3.2rem;
+        padding-bottom: 3.2rem;
+      }
+      .stamp {
+        top: 0;
+        right: 0;
+        font-size: 1.05rem;
+      }
+      .seal {
+        width: 4.5rem;
+        height: 4.5rem;
+        bottom: -1.6rem;
+        right: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .redacted {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <filter id="worn">
+      <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" seed="14" result="noise" />
+      <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  4 0 0 0 -1.2" result="mask" />
+      <feComposite in="SourceGraphic" in2="mask" operator="in" result="patchy" />
+      <feDisplacementMap in="patchy" in2="noise" scale="2" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </svg>
+
+  <main class="sheet">
+    <svg class="clip" viewBox="0 0 24 80" aria-hidden="true">
+      <path d="M8 70V14a6 6 0 0 1 12 0v52a8 8 0 0 1-16 0V20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+    </svg>
+
+    <div class="register">
+      <span>Form A-1403</span>
+      <span>Ref. fd10:2030::/48</span>
+      <span>Sheet 1 of 1</span>
+    </div>
+
+    <header class="letterhead">
+      <p class="issuer">Issued by the Directorate of Corridors</p>
+      <h1>The Antibuilding</h1>
+      <p class="subtitle">Standing instructions for visitors, couriers and packets</p>
+      <div class="stamp" aria-hidden="true">Top Secret</div>
+      <svg class="seal" viewBox="0 0 120 120" aria-hidden="true">
+        <defs>
+          <path id="seal-ring" d="M60 60m-45 0a45 45 0 1 1 90 0a45 45 0 1 1-90 0" />
+        </defs>
+        <circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width="3" />
+        <circle cx="60" cy="60" r="35" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <text font-family="Courier Prime, monospace" font-weight="700" font-size="10.5" letter-spacing="1.6" fill="currentColor">
+          <textPath href="#seal-ring">THE ANTIBUILDING ✶ AS4242421403 ✶ DN42 ✶</textPath>
+        </text>
+        <text x="60" y="71" text-anchor="middle" font-family="Courier Prime, monospace" font-weight="700" font-size="30" fill="currentColor">A</text>
+      </svg>
+    </header>
+
+    <ol class="articles">
+      <li>
+        <h2>Arrival</h2>
+        <p>You have reached the Antibuilding. Visitors are not expected, which is
+          why every precaution has been taken to receive them. Remain where you
+          are and read on.</p>
+      </li>
+      <li>
+        <h2>Premises</h2>
+        <p>The Antibuilding is a set of rooms, listed in the Directory below. The
+          rooms are joined by private corridors of WireGuard, and the way through
+          them is agreed among the rooms themselves, by Babel. No room knows the
+          whole plan. This is by design.</p>
+      </li>
+      <li>
+        <h2>Foreign relations</h2>
+        <p>Relations with foreign powers are conducted over BGP in dn42, where
+          the Antibuilding is registered as AS4242421403 and holds
+          fd10:2030::/48 and 172.20.179.128/27. Powers that wish to open
+          relations should apply through the registry. Every application is
+          answered in due course. The course is classified.</p>
+      </li>
+      <li>
+        <h2>Observation</h2>
+        <p>Every route known to the Antibuilding can be inspected at the
+          Observation Post, <a href="https://lg.antibuild.ing">lg.antibuild.ing</a>.
+          Inspections are recorded. So is the absence of inspections.</p>
+      </li>
+      <li>
+        <h2>Your mission</h2>
+        <p>Your mission is <span class="redacted" tabindex="0">to read this sheet to the end</span>.
+          Further instructions will be issued once the present ones have been
+          carried out, and not before.</p>
+      </li>
+    </ol>
+
+    <section class="directory">
+      <h2>Directory of rooms</h2>
+      <p>Correct as of the present plan. Rooms that are not listed do not exist
+        and must not be visited.</p>
+      <ul class="doors">
+@rooms@      </ul>
+    </section>
+
+    <footer>
+      <p>Destroy after reading. A copy has been filed.</p>
+      <p>Any resemblance between the Antibuilding and the Building is the subject
+        of a continuing investigation.</p>
+    </footer>
+  </main>
+</body>
+</html>
