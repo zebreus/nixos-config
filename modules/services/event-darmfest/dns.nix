@@ -1,5 +1,7 @@
 { lib, config, ... }:
 let
+  inherit (import ../dns/helper.nix { inherit lib; }) quoteTxtEntry;
+
   staticRecord = subdomain: { staticIp4, staticIp6, ... }: (
     (if staticIp4 == null then "" else ''
       ${subdomain} IN A ${staticIp4}
@@ -24,7 +26,10 @@ let
   (staticRecord "engel" eventServer) +
   (staticRecord "tickets" eventServer) +
   (staticRecord "pad" eventServer) +
-  (staticRecord "wiki" eventServer);
+  (staticRecord "wiki" eventServer) + ''
+    ; google site verification
+    @ IN TXT ${quoteTxtEntry "google-site-verification=MALeUxuBug7rgptrtijQWhfIWCJ_AraTZwS00xUnAXQ"}
+  '';
 in
 {
   config = lib.mkIf (host != null) {

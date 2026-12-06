@@ -44,10 +44,8 @@ in
       ; various github pages
       ofborg IN CNAME zebreus.github.io.
       search IN CNAME zebreus.github.io.
-      second IN CNAME zebreus.github.io.
       coreboot IN CNAME zebreus.github.io.
       custom IN CNAME zebreus.github.io.
-      rudelshopping IN CNAME zebreus.github.io.
       _github-pages-challenge-zebreus IN TXT ${quoteTxtEntry "3a57be146a6065e7abbae1a5783afa"}
 
       ; Custom VPS
@@ -59,13 +57,6 @@ in
       ; WebSocket-to-SSH proxy on blanderdash
       web.nowhere IN A 49.13.8.171
       web.nowhere IN AAAA 2a01:4f8:c013:29b1::1
-    '';
-
-    # I use this domains for hosting random stuff with github pages
-    "essen.jetzt" = ''
-      ; various github pages
-      katzenohren IN CNAME zebreus.github.io.
-      _github-pages-challenge-zebreus IN TXT ${quoteTxtEntry "efa5b694f67911424ba8ab8cd50321"}
     '';
 
     # Tracks the state of FPGA tooling in rust
@@ -102,11 +93,6 @@ in
 
       ; google site verification
       @ IN TXT ${quoteTxtEntry "google-site-verification=N11GiQq5grX82UY2Ik0dn4AQ7NpFd4dl_Sg2G2BYrvU"}
-    '';
-
-    "darmfest.de" = ''
-      ; google site verification
-      @ IN TXT ${quoteTxtEntry "google-site-verification=MALeUxuBug7rgptrtijQWhfIWCJ_AraTZwS00xUnAXQ"}
     '';
   };
 }
