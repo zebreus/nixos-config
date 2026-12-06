@@ -10,7 +10,7 @@ let
     '')
   );
 
-  inherit (config.meta.services.n50camp) host baseDomains primaryBaseDomain;
+  inherit (config.meta.services.event-n50camp) host baseDomains primaryBaseDomain;
   n50Server = config.meta.machines.${host};
 
   # The primary base domain is a zone of its own inside one of the base

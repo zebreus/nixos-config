@@ -8,7 +8,7 @@
     ./dn42
     ./dns
     ./essen-jetzt
-    ./event
+    ./event-darmfest
     ./gulasch-sites
     ./homepage
     ./homeassistant
@@ -17,7 +17,7 @@
     ./matrix-wirsing
     ./turn
     ./monitoring
-    ./n50camp
+    ./event-n50camp
     ./ollama
     ./photos
     ./rudelshopping

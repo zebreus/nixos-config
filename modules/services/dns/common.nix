@@ -37,7 +37,7 @@ let
     # N50 camp event server (containerized event services)
     "n50.camp"
     # N50 camp under the n50.lat org domain, and its year as a zone of its own
-    # delegated from it (see services/n50camp)
+    # delegated from it (see services/event-n50camp)
     "camp.n50.lat"
     "2026.camp.n50.lat"
     # Static gulasch.site web properties (see services/gulasch-sites/dns.nix)

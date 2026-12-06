@@ -4,7 +4,7 @@
 # base domains: it stays a redirect whatever the camp is called this year.
 { config, lib, ... }:
 let
-  inherit (config.meta.services.n50camp) host;
+  inherit (config.meta.services.event-n50camp) host;
   server = config.meta.machines.${host};
 
   source = "n50.camp";

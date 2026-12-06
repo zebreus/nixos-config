@@ -10,7 +10,7 @@
     ./dn42/meta.nix
     ./dns/meta.nix
     ./essen-jetzt/meta.nix
-    ./event/meta.nix
+    ./event-darmfest/meta.nix
     ./gulasch-sites/meta.nix
     ./homepage/meta.nix
     ./homeassistant/meta.nix
@@ -19,7 +19,7 @@
     ./matrix-wirsing/meta.nix
     ./turn/meta.nix
     ./monitoring/meta.nix
-    ./n50camp/meta.nix
+    ./event-n50camp/meta.nix
     ./ollama/meta.nix
     ./photos/meta.nix
     ./rudelshopping/meta.nix

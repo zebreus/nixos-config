@@ -10,7 +10,7 @@ let
     '')
   );
 
-  inherit (config.meta.services.event) host baseDomains;
+  inherit (config.meta.services.event-darmfest) host baseDomains;
   eventServer = config.meta.machines.${host};
 
   # The same set of records is published verbatim under every base domain, so

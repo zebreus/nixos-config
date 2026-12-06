@@ -1,20 +1,30 @@
 { lib, config, ... }:
 with lib;
 let
-  cfg = config.meta.self.event;
+  cfg = config.meta.self.event-n50camp;
 
-  # The event is reachable under several base domains. Apps run inside the
-  # container only on the canonical (primary) base domain; the other base domains
-  # are served by the host and redirect to the primary (see the host nginx block
-  # at the bottom). The subdomains below therefore always refer to the primary.
+  # The event is reachable under its base domains, one of which is the parent
+  # of the canonical (primary) base domain, the event's year as a zone of its
+  # own (2026.camp.n50.lat, see ./dns.nix). Apps run inside the container only
+  # on the primary; the other base domains are served by the host and redirect
+  # to the primary with a week of caching (see the host nginx block at the
+  # bottom). The subdomains below therefore always refer to the primary.
+  # n50.camp is not one of them: it only redirects to camp.n50.lat (./redirect.nix).
   primaryBaseDomain = cfg.primaryBaseDomain;
   secondaryBaseDomains = lib.filter (d: d != primaryBaseDomain) cfg.baseDomains;
-  # Subdomain prefixes that every base domain exposes. Each one gets DNS records
-  # and a secondary-base-domain -> primary redirect (see the host nginx block at
-  # the bottom).
-  subdomains = [ "www" "engel" "tickets" "pad" "wiki" ];
+  # Subdomain prefixes that every base domain exposes.
+  subdomains = [ "engel" "cfp" "tickets" "pad" "wiki" "pretalx" "fahrplan" ];
 
   engelDomain = "engel.${primaryBaseDomain}";
+  # pretalx's main domain (SITE_URL): the orga backend and the canonical
+  # instance live here.
+  pretalxDomain = "pretalx.${primaryBaseDomain}";
+  # Friendly alias for the public schedule; redirects to the event schedule on
+  # pretalxDomain (no separate pretalx event/custom domain is used).
+  fahrplanDomain = "fahrplan.${primaryBaseDomain}";
+  # Friendly alias for the call for papers; redirects to the event CfP on
+  # pretalxDomain.
+  cfpDomain = "cfp.${primaryBaseDomain}";
   ticketsDomain = "tickets.${primaryBaseDomain}";
   padDomain = "pad.${primaryBaseDomain}";
   wikiDomain = "wiki.${primaryBaseDomain}";
@@ -22,25 +32,33 @@ let
   # The guest's nginx serves every app vhost on this port. The host nginx
   # terminates TLS and reverse-proxies each domain to it, preserving the Host
   # header so it can route by server_name.
-  internalPort = 28081;
+  internalPort = 28080;
   hedgedocPort = 23943;
-  # Port of the static darmfest2000 website server (from the darmfest2000 flake
-  # input), which serves the main site on the primary base domain's apex.
+  # Port of the static n50-camp website server (from the n50-camp flake input),
+  # which serves the main site on the primary base domain's apex.
   websitePort = 28011;
 
   # They reach the guest as credentials. Services that systemd reads them for
   # (EnvironmentFile=, LoadCredential= with a path) take them from
   # /run/credentials/@system, the others get them with LoadCredential=.
   secrets = [
-    # The himmel@darmfest.de mail account password (raw, no newline). Used by
-    # engelsystem and mediawiki for SMTP. pretix uses the same account but
-    # gets its password via the PRETIX_MAIL_PASSWORD env file below.
-    "himmel_mail_password"
-    # Holds pretix's secret env vars using the PRETIX_<SECTION>_<KEY>
-    # pattern, e.g. PRETIX_MAIL_PASSWORD=...  Create/edit it with
-    # `geheimnix edit pretix_extra_secrets`.
-    "pretix_extra_secrets"
-    "mediawiki_password"
+    # The himmel@n50.lat mail account password (raw, no newline). Used by
+    # engelsystem and mediawiki for SMTP. pretalx uses the same account but
+    # gets its password via the PRETALX_MAIL_PASSWORD env file below.
+    "n50_himmel_mail_password"
+    # Holds pretalx's secret env vars using the PRETALX_<SECTION>_<KEY>
+    # pattern, e.g. PRETALX_MAIL_PASSWORD=...  Create/edit it with
+    # `geheimnix edit n50_pretalx_extra_secrets`.
+    "n50_pretalx_extra_secrets"
+    # Env file holding PRETALX_ADMIN_PASSWORD for the pretalx admin account
+    # (see the pretalx-create-admin service in the container).
+    "n50_pretalx_admin_password"
+    "n50_mediawiki_password"
+    # CMS admin password (raw, no newline) for the n50-camp site's /admin area.
+    "n50_camp_admin_password"
+    # Default OpenRouter API key (raw, no newline) for the n50-camp editor's AI
+    # assist. Admins can still override it with their own key in-browser.
+    "n50_camp_openrouter_key"
   ];
 
   # Reverse-proxy a host vhost to the guest's internal nginx.
@@ -49,6 +67,19 @@ let
     proxyWebsockets = true;
     recommendedProxySettings = true;
   };
+
+  # Headers the container nginx must pass to the apps it proxies. The host nginx
+  # terminates TLS and sets the real Host + X-Forwarded-* before forwarding here;
+  # this inner hop must propagate them (especially X-Forwarded-Proto: it must be
+  # carried through as the host set it, NOT regenerated from this hop's http
+  # $scheme) so apps build correct https URLs instead of http ones.
+  innerProxyHeaders = ''
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+    proxy_set_header X-Forwarded-Host $host;
+  '';
 
   # The fastcgi apps (engelsystem, mediawiki) get the real Host via fastcgi's
   # HTTP_HOST, but HTTPS/REQUEST_SCHEME come from this inner hop's $scheme (http,
@@ -61,29 +92,31 @@ let
   '';
 in
 {
-  imports = [ ./dns.nix ];
+  imports = [ ./dns.nix ./redirect.nix ];
 
   config = mkIf cfg.enable {
     age.secrets = lib.genAttrs secrets (_: { });
 
     # The apps run in a gVisor sandbox.
-    isocon.darmfest = {
+    isocon.event-n50camp = {
       tcpPorts = [{ port = internalPort; ipv4 = false; ipv6 = true; }];
-      # Mail goes out through mail.zebre.us, on this host, with implicit TLS.
-      outgoingTcpPorts = [{ port = 53; } { port = 443; } { port = 465; local = true; }];
+      # Mail goes out through mail.stapatum.dev with implicit TLS.
+      outgoingTcpPorts = [{ port = 53; } { port = 443; } { port = 465; }];
       persist = [
         # engelsystem's database
         { path = "/var/lib/mysql"; backup = true; }
-        # pretix's and mediawiki's databases
+        # pretalx's and mediawiki's databases
         { path = "/var/lib/postgresql"; backup = true; }
         # Uploaded media, and Django's secret key in .secret
-        { path = "/var/lib/pretix"; backup = true; }
+        { path = "/var/lib/pretalx"; backup = true; }
         # Uploads and $wgSecretKey in secret.key
         { path = "/var/lib/mediawiki"; backup = true; }
         # SQLite database and uploads
         { path = "/var/lib/hedgedoc"; backup = true; }
+        # n50-camp's CMS database: DynamicUser= keeps it in /var/lib/private/n50-camp
+        { path = "/var/lib/private"; backup = true; }
         # Sessions, cache and celery's queue
-        { path = "/var/lib/redis-pretix"; }
+        { path = "/var/lib/redis-pretalx"; }
       ];
       credentials = lib.genAttrs secrets (secret: config.age.secrets.${secret}.path);
       config = { config, pkgs, lib, ... }: {
@@ -91,17 +124,21 @@ in
         # of their data directories.
         system.stateVersion = "26.05";
 
-        # Main darmfest website, served on the primary base domain's apex. It only
+        # Main camp website, served on the primary base domain's apex. It only
         # listens on localhost; the host nginx terminates TLS and proxies to it
         # through the container's internal nginx.
-        services.darmfest2000 = {
+        services.n50-camp = {
           enable = true;
           host = "::1";
           port = websitePort;
+          # Without it the /admin area fails closed (404).
+          adminPasswordFile = "/run/credentials/@system/n50_camp_admin_password";
+          # Optional — admins can supply their own key in-browser.
+          openrouterKeyFile = "/run/credentials/@system/n50_camp_openrouter_key";
         };
         # Its RootDirectory= needs mount_setattr(), which gVisor doesn't have.
         # The rest of the unit's sandbox works.
-        systemd.services.darmfest2000.confinement.enable = lib.mkForce false;
+        systemd.services.n50-camp.confinement.enable = lib.mkForce false;
 
         services.mysql = {
           enable = true;
@@ -111,7 +148,7 @@ in
           settings.mysqld.skip-networking = true;
         };
 
-        systemd.services.engelsystem-init.serviceConfig.LoadCredential = [ "himmel_mail_password" ];
+        systemd.services.engelsystem-init.serviceConfig.LoadCredential = [ "n50_himmel_mail_password" ];
         services.engelsystem = {
           enable = true;
           settings = {
@@ -136,15 +173,15 @@ in
             email = {
               driver = "smtp";
               from = {
-                address = "himmel@darmfest.de";
-                name = "Darmfest Engelsystem";
+                address = "himmel@n50.lat";
+                name = "N50 Camp Engelsystem";
               };
-              host = "mail.zebre.us";
+              host = "mail.stapatum.dev";
               password = {
-                _secret = "/run/credentials/engelsystem-init.service/himmel_mail_password";
+                _secret = "/run/credentials/engelsystem-init.service/n50_himmel_mail_password";
               };
               port = 465;
-              username = "himmel@darmfest.de";
+              username = "himmel";
             };
             maintenance = false;
             min_password_length = 6;
@@ -152,57 +189,100 @@ in
           domain = engelDomain;
         };
 
-        # pretix requires PostgreSQL (it sets up services.postgresql itself via
-        # database.createLocally) and Redis (services.redis.servers.pretix), both
+        # pretalx requires PostgreSQL (it sets up services.postgresql itself via
+        # database.createLocally) and Redis (services.redis.servers.pretalx), both
         # of which run alongside the MySQL used by engelsystem. It registers its
         # own nginx vhost (keyed by nginx.domain).
-        services.pretix = {
+        services.pretalx = {
           enable = true;
-          # Plugins force a source build. Its test suite is slow under emulation so we disable it.
-          # The module wraps the package in toPythonModule, which changes its hash
-          # (pythonMetadataCheckHook), so wrap it here too to only build it once.
-          package = with pkgs.pretix; python.pkgs.toPythonModule (overrideAttrs { doInstallCheck = false; });
           gunicorn.extraArgs = [
-            "--name=pretix"
+            "--name=pretalx"
             "--workers=8"
           ];
           nginx.enable = true;
-          nginx.domain = ticketsDomain;
+          nginx.domain = pretalxDomain;
           settings = {
-            pretix = {
-              instance_name = ticketsDomain;
-              registration = true;
-              url = "https://${ticketsDomain}";
-            };
+            site.url = "https://${pretalxDomain}";
             mail = {
-              from = "himmel@darmfest.de";
-              host = "mail.zebre.us";
+              from = "himmel@n50.lat";
+              host = "mail.stapatum.dev";
               port = 465;
               tls = false;
               ssl = true;
-              user = "himmel@darmfest.de";
-              admins = "pretix-bugs@darmfest.de";
+              user = "himmel";
             };
           };
           # The mail password (and any other secrets) come from this env file
-          # using pretix's PRETIX_<SECTION>_<KEY> pattern, e.g.
-          # PRETIX_MAIL_PASSWORD=...
-          environmentFile = "/run/credentials/@system/pretix_extra_secrets";
-          plugins = with config.services.pretix.package.plugins; [
+          # using pretalx's PRETALX_<SECTION>_<KEY> pattern, e.g.
+          # PRETALX_MAIL_PASSWORD=...
+          environmentFiles = [ "/run/credentials/@system/n50_pretalx_extra_secrets" ];
+          plugins = with config.services.pretalx.package.plugins; [
             pages
-            passbook
           ];
         };
 
-        systemd.services.mediawiki-init.serviceConfig.LoadCredential = [ "mediawiki_password" ];
+        # Idempotently create (or update) the pretalx administrator account on
+        # every deploy. A small Django snippet sets is_administrator on the user,
+        # creating it if missing and resetting its password from the secret, so
+        # the account always matches the declared config (and the password can be
+        # rotated by editing the secret). Unlike `init`, this never creates an
+        # organiser and is safe to re-run, so no marker guard is needed.
+        #
+        # Email comes from environment; the password from the credential as an
+        # EnvironmentFile (PRETALX_ADMIN_PASSWORD=...). It runs as root: the
+        # `pretalx-manage` wrapper sources pretalx's environment files and then
+        # drops to pretalx with `runuser --preserve-environment`, which only root
+        # may run.
+        systemd.services.pretalx-create-admin = {
+          description = "Create/update the pretalx administrator account";
+          wantedBy = [ "multi-user.target" ];
+          after = [ "pretalx-web.service" ];
+          requires = [ "pretalx-web.service" ];
+          environment.PRETALX_ADMIN_EMAIL = "himmel@n50.lat";
+          serviceConfig = {
+            Type = "oneshot";
+            EnvironmentFile = "/run/credentials/@system/n50_pretalx_admin_password";
+          };
+          # `pretalx-manage` is the module's wrapper on the active system's PATH,
+          # so it tracks the deployed pretalx version. `shell` executes the
+          # snippet read from stdin. `--unsafe-disable-scopes` is required:
+          # pretalx scopes management commands to a single event by default, but
+          # this operates on a global User, so scoping must be turned off.
+          script =
+            let
+              adminScript = pkgs.writeText "pretalx-create-admin.py" ''
+                import os
+                from django.contrib.auth import get_user_model
+
+                User = get_user_model()
+                email = os.environ["PRETALX_ADMIN_EMAIL"]
+                password = os.environ["PRETALX_ADMIN_PASSWORD"]
+
+                user, created = User.objects.get_or_create(
+                    email=email, defaults={"name": "N50 Admin"}
+                )
+                user.is_administrator = True
+                user.is_active = True
+                user.is_staff = True
+                user.set_password(password)
+                user.save()
+                print(("Created" if created else "Updated") + f" pretalx admin {email}")
+              '';
+            in
+            ''
+              /run/current-system/sw/bin/pretalx-manage shell --unsafe-disable-scopes < ${adminScript}
+            '';
+        };
+
+        systemd.services.mediawiki-init.serviceConfig.LoadCredential = [ "n50_mediawiki_password" ];
         # php-fpm's workers read it as mediawiki, but php-fpm's own credentials
         # would be root's.
-        systemd.services.systemd-tmpfiles-setup.serviceConfig.LoadCredential = [ "himmel_mail_password" ];
-        systemd.tmpfiles.rules = [ "f^ /run/mediawiki-smtp-password 0400 mediawiki - - himmel_mail_password" ];
+        systemd.services.systemd-tmpfiles-setup.serviceConfig.LoadCredential = [ "n50_himmel_mail_password" ];
+        systemd.tmpfiles.rules = [ "f^ /run/mediawiki-smtp-password 0400 mediawiki - - n50_himmel_mail_password" ];
         services.mediawiki = {
           enable = true;
           # Prior to NixOS 24.05, there is a admin name bug that prevents using spaces in the mediawiki name https://github.com/NixOS/nixpkgs/issues/298902
-          name = "Darmfest Wiki";
+          name = "N50 Camp Wiki";
           url = "https://${wikiDomain}";
           webserver = "nginx";
           nginx = {
@@ -217,23 +297,23 @@ in
             };
           };
           # Initial admin account is "admin"; its password is the contents of the
-          # mediawiki_password secret. Change it after first login.
-          passwordFile = "/run/credentials/mediawiki-init.service/mediawiki_password";
+          # n50_mediawiki_password secret. Change it after first login.
+          passwordFile = "/run/credentials/mediawiki-init.service/n50_mediawiki_password";
           extraConfig = ''
             # Anonymous users may edit existing pages but not create new ones.
             $wgGroupPermissions['*']['edit'] = true;
             $wgGroupPermissions['*']['createpage'] = false;
             $wgGroupPermissions['*']['createtalk'] = false;
-            $wgPasswordSender = 'himmel@darmfest.de';
-            $wgEmergencyContact = 'himmel@darmfest.de';
+            $wgPasswordSender = 'himmel@n50.lat';
+            $wgEmergencyContact = 'himmel@n50.lat';
 
             $wgSMTP = [
-                'host'      => 'tls://mail.zebre.us', // could also be an IP address. Where the SMTP server is located. If using SSL or TLS, add the prefix "ssl://" or "tls://".
+                'host'      => 'ssl://mail.stapatum.dev', // could also be an IP address. Where the SMTP server is located. If using SSL or TLS, add the prefix "ssl://" or "tls://".
                 'IDHost'    => '${wikiDomain}',      // Generally this will be the domain name of your website (aka mywiki.org)
                 'localhost' => '${wikiDomain}',      // Same as IDHost above; required by some mail servers
                 'port'      => 465,                // Port to use when connecting to the SMTP server
                 'auth'      => true,               // Should we use SMTP authentication (true or false)
-                'username'  => 'himmel@darmfest.de',     // Username to use for SMTP authentication (if being used)
+                'username'  => 'himmel',     // Username to use for SMTP authentication (if being used)
                 'password'  => file_get_contents('/run/mediawiki-smtp-password')       // Password to use for SMTP authentication (if being used)
             ];
 
@@ -242,13 +322,8 @@ in
             # Anti-spam captcha (ConfirmEdit is loaded via the `extensions` attr).
             wfLoadExtension('ConfirmEdit/QuestyCaptcha');
             $wgCaptchaClass = 'QuestyCaptcha';
-            # The previous question ('Where is the darmfest not happening') was
-            # solved by spambots and is burned — assume it sits in captcha-solver
-            # databases. Rotate these whenever bot registrations resume.
             $wgCaptchaQuestions = [
-                'Welcher HTTP-Statuscode ist das Motto des Darmfest 2000 (nur die Zahl)' => '307',
-                'Wie viele kostenlose Tickets gab es für das Darmfest 2000 (nur die Zahl)' => '20',
-                'Wie heißt das koffein- und alkoholhaltige Getränk an der Bar des Darmfests' => 'tschunk',
+                'Anzahl der Zelte im Logo + Breitengrad' => '55',
             ];
             $wgCaptchaTriggers['createaccount'] = true;
             $wgCaptchaTriggers['badlogin']      = true;
@@ -318,7 +393,7 @@ in
         };
 
         # The container's nginx serves all app vhosts on a single internal port.
-        # The engelsystem, pretix and mediawiki modules register their own vhosts
+        # The engelsystem, pretalx and mediawiki modules register their own vhosts
         # (keyed by their domain); defaultListen makes every vhost listen on the
         # internal port without TLS, so the host can reverse-proxy by Host header.
         services.nginx = {
@@ -336,11 +411,16 @@ in
             }
           '';
           virtualHosts = {
-            # Main darmfest website on the primary base domain's apex.
-            "${primaryBaseDomain}".locations."/" = {
-              proxyPass = "http://[::1]:${toString websitePort}";
-              recommendedProxySettings = true;
-              proxyWebsockets = true;
+            # Main camp website on the primary base domain's apex.
+            "${primaryBaseDomain}" = {
+              locations."/" = {
+                proxyPass = "http://[::1]:${toString websitePort}";
+                extraConfig = innerProxyHeaders;
+                # Its headers would add a second X-Forwarded-Proto, this hop's
+                # http.
+                recommendedProxySettings = false;
+                proxyWebsockets = true;
+              };
             };
             # hedgedoc is not served by its own module's nginx, so proxy it here.
             # It additionally needs WebSocket support for socket.io.
@@ -370,18 +450,11 @@ in
       virtualHosts = lib.mkMerge ([
         # Primary base domain: actually serve the apps.
         {
-          # Apex of the primary base domain: the main darmfest website.
+          # Apex of the primary base domain: the main camp website.
           "${primaryBaseDomain}" = {
             enableACME = true;
             forceSSL = true;
             locations."/" = proxyToContainer;
-          };
-          "www.${primaryBaseDomain}" = {
-            enableACME = true;
-            forceSSL = true;
-            locations."/".extraConfig = ''
-              return 301 $scheme://${primaryBaseDomain}$request_uri;
-            '';
           };
           "${engelDomain}" = {
             enableACME = true;
@@ -399,14 +472,40 @@ in
             forceSSL = true;
             locations."/" = proxyToContainer;
           };
+          # Main pretalx instance: orga backend and SITE_URL. Reverse-proxied to
+          # the container; pretalx serves the backend and any event without a
+          # custom domain here.
+          "${pretalxDomain}" = {
+            enableACME = true;
+            forceSSL = true;
+            locations."/" = proxyToContainer;
+          };
+          # Friendly alias for the public schedule: redirect to the event's
+          # schedule on the main pretalx instance.
+          "${fahrplanDomain}" = {
+            enableACME = true;
+            forceSSL = true;
+            locations."/".extraConfig = ''
+              return 301 https://${pretalxDomain}/n50-camp-2026/schedule;
+            '';
+          };
+          # Friendly alias for the call for papers: redirect to the event's CfP on
+          # the main pretalx instance.
+          "${cfpDomain}" = {
+            enableACME = true;
+            forceSSL = true;
+            locations."/".extraConfig = ''
+              return 301 https://${pretalxDomain}/n50-camp-2026/cfp;
+            '';
+          };
+          # Ticketing is handled by pretix on tickets.n50.lat; keep this name
+          # reachable but permanently redirect it there.
           "${ticketsDomain}" = {
             enableACME = true;
             forceSSL = true;
-            # Redirect to /darmfest-orga/darmfest2000
-            locations."= /".extraConfig = ''
-              return 302 $scheme://${ticketsDomain}/darmfest-orga/darmfest2000;
+            locations."/".extraConfig = ''
+              return 301 https://tickets.n50.lat/n50/n50camp/;
             '';
-            locations."/" = proxyToContainer;
           };
           "${padDomain}" = {
             enableACME = true;
@@ -424,6 +523,7 @@ in
                 enableACME = true;
                 forceSSL = true;
                 locations."/".extraConfig = ''
+                  add_header Cache-Control "public, max-age=604800" always;
                   return 301 $scheme://${lib.replaceStrings [ base ] [ primaryBaseDomain ] name}$request_uri;
                 '';
               };

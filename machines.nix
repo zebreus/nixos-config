@@ -117,13 +117,13 @@ in
       baseDomain = "wirs.ing";
     };
 
-    event = {
+    event-darmfest = {
       host = "blanderdash";
       baseDomains = [ "darmfest.de" ];
       primaryBaseDomain = "darmfest.de";
     };
 
-    n50camp = {
+    event-n50camp = {
       host = "blanderdash";
       baseDomains = [ "camp.n50.lat" ];
       # A zone of its own, delegated from camp.n50.lat.
