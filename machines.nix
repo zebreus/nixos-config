@@ -126,8 +126,9 @@ in
 
     event-n50camp = {
       host = "blanderdash";
-      baseDomains = [ "camp.n50.lat" ];
-      # A zone of its own, delegated from camp.n50.lat.
+      # The camp's own domain; it only redirects, and carries the delegation
+      # for the year's zone.
+      baseDomain = "camp.n50.lat";
       primaryBaseDomain = "2026.camp.n50.lat";
     };
 

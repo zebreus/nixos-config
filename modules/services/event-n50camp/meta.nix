@@ -1,16 +1,13 @@
 import ../../helpers/meta-service.nix "event-n50camp" ({ lib, ... }: {
   cardinality = "atMostOne";
   config = {
-    # All base domains the event is reachable under. Every HTTP service is
-    # served on all of these; services that cannot serve multiple domains are
-    # served on primaryBaseDomain and the secondaries redirect to it.
-    baseDomains = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      description = "Base domains for the N50 camp event.";
+    baseDomain = lib.mkOption {
+      type = lib.types.str;
+      description = "The camp's own domain, camp.n50.lat. It only redirects to the year's site and carries the delegation for it.";
     };
     primaryBaseDomain = lib.mkOption {
       type = lib.types.str;
-      description = "Canonical base domain for the N50 camp event. Secondaries redirect here for services that cannot serve multiple domains.";
+      description = "The year's site, a zone of its own delegated from baseDomain. The apps are served here.";
     };
   };
 })

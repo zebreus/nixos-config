@@ -3,17 +3,11 @@ with lib;
 let
   cfg = config.meta.self.event-n50camp;
 
-  # The event is reachable under its base domains, one of which is the parent
-  # of the canonical (primary) base domain, the event's year as a zone of its
-  # own (2026.camp.n50.lat, see ./dns.nix). Apps run inside the container only
-  # on the primary; the other base domains are served by the host and redirect
-  # to the primary with a week of caching (see the host nginx block at the
-  # bottom). The subdomains below therefore always refer to the primary.
-  # n50.camp is not one of them: it only redirects to camp.n50.lat (./redirect.nix).
+  # The event is served on its primary base domain, the year's site as a zone
+  # of its own (2026.camp.n50.lat, see ./dns.nix). The camp's own domain
+  # (camp.n50.lat) and n50.camp only redirect there (see ./redirect.nix), so
+  # every subdomain below refers to the primary.
   primaryBaseDomain = cfg.primaryBaseDomain;
-  secondaryBaseDomains = lib.filter (d: d != primaryBaseDomain) cfg.baseDomains;
-  # Subdomain prefixes that every base domain exposes.
-  subdomains = [ "engel" "cfp" "tickets" "pad" "wiki" "pretalx" "fahrplan" ];
 
   engelDomain = "engel.${primaryBaseDomain}";
   # pretalx's main domain (SITE_URL): the orga backend and the canonical
@@ -441,96 +435,75 @@ in
       };
     };
 
-    # Host nginx: terminate TLS for every public domain and reverse-proxy to the
-    # container's internal nginx. The apps only exist on the primary base domain;
-    # the same subdomains on every secondary base domain 301-redirect to the
-    # primary (none of these apps can serve more than one canonical domain).
+    # Host nginx: terminate TLS for the primary base domain and reverse-proxy to
+    # the container's internal nginx. The apps cannot serve more than one
+    # canonical domain, so every other camp name redirects here (./redirect.nix).
     services.nginx = {
       enable = true;
-      virtualHosts = lib.mkMerge ([
-        # Primary base domain: actually serve the apps.
-        {
-          # Apex of the primary base domain: the main camp website.
-          "${primaryBaseDomain}" = {
-            enableACME = true;
-            forceSSL = true;
-            locations."/" = proxyToContainer;
-          };
-          "${engelDomain}" = {
-            enableACME = true;
-            forceSSL = true;
-            extraConfig = ''
-              proxy_hide_header 'Content-Security-Policy';
-              proxy_hide_header 'X-Frame-Options';
-              add_header Content-Security-Policy "frame-ancestors *;" always;
-              add_header X-Frame-Options "";
-            '';
-            locations."/" = proxyToContainer;
-          };
-          "${wikiDomain}" = {
-            enableACME = true;
-            forceSSL = true;
-            locations."/" = proxyToContainer;
-          };
-          # Main pretalx instance: orga backend and SITE_URL. Reverse-proxied to
-          # the container; pretalx serves the backend and any event without a
-          # custom domain here.
-          "${pretalxDomain}" = {
-            enableACME = true;
-            forceSSL = true;
-            locations."/" = proxyToContainer;
-          };
-          # Friendly alias for the public schedule: redirect to the event's
-          # schedule on the main pretalx instance.
-          "${fahrplanDomain}" = {
-            enableACME = true;
-            forceSSL = true;
-            locations."/".extraConfig = ''
-              return 301 https://${pretalxDomain}/n50-camp-2026/schedule;
-            '';
-          };
-          # Friendly alias for the call for papers: redirect to the event's CfP on
-          # the main pretalx instance.
-          "${cfpDomain}" = {
-            enableACME = true;
-            forceSSL = true;
-            locations."/".extraConfig = ''
-              return 301 https://${pretalxDomain}/n50-camp-2026/cfp;
-            '';
-          };
-          # Ticketing is handled by pretix on tickets.n50.lat; keep this name
-          # reachable but permanently redirect it there.
-          "${ticketsDomain}" = {
-            enableACME = true;
-            forceSSL = true;
-            locations."/".extraConfig = ''
-              return 301 https://tickets.n50.lat/n50/n50camp/;
-            '';
-          };
-          "${padDomain}" = {
-            enableACME = true;
-            forceSSL = true;
-            locations."/" = proxyToContainer;
-          };
-        }
-      ] ++ (
-        # Secondary base domains: redirect both the apex and every subdomain to
-        # the matching name on the primary base domain, preserving the path.
-        lib.concatMap
-          (base: builtins.map
-            (name: {
-              "${name}" = {
-                enableACME = true;
-                forceSSL = true;
-                locations."/".extraConfig = ''
-                  add_header Cache-Control "public, max-age=604800" always;
-                  return 301 $scheme://${lib.replaceStrings [ base ] [ primaryBaseDomain ] name}$request_uri;
-                '';
-              };
-            })
-            ([ base ] ++ (builtins.map (sub: "${sub}.${base}") subdomains)))
-          secondaryBaseDomains
-      ));
+      virtualHosts = {
+        # The apps. The apex of the primary base domain is the camp website.
+        "${primaryBaseDomain}" = {
+          enableACME = true;
+          forceSSL = true;
+          locations."/" = proxyToContainer;
+        };
+        "${engelDomain}" = {
+          enableACME = true;
+          forceSSL = true;
+          extraConfig = ''
+            proxy_hide_header 'Content-Security-Policy';
+            proxy_hide_header 'X-Frame-Options';
+            add_header Content-Security-Policy "frame-ancestors *;" always;
+            add_header X-Frame-Options "";
+          '';
+          locations."/" = proxyToContainer;
+        };
+        "${wikiDomain}" = {
+          enableACME = true;
+          forceSSL = true;
+          locations."/" = proxyToContainer;
+        };
+        # Main pretalx instance: orga backend and SITE_URL. Reverse-proxied to
+        # the container; pretalx serves the backend and any event without a
+        # custom domain here.
+        "${pretalxDomain}" = {
+          enableACME = true;
+          forceSSL = true;
+          locations."/" = proxyToContainer;
+        };
+        # Friendly alias for the public schedule: redirect to the event's
+        # schedule on the main pretalx instance.
+        "${fahrplanDomain}" = {
+          enableACME = true;
+          forceSSL = true;
+          locations."/".extraConfig = ''
+            return 301 https://${pretalxDomain}/n50-camp-2026/schedule;
+          '';
+        };
+        # Friendly alias for the call for papers: redirect to the event's CfP on
+        # the main pretalx instance.
+        "${cfpDomain}" = {
+          enableACME = true;
+          forceSSL = true;
+          locations."/".extraConfig = ''
+            return 301 https://${pretalxDomain}/n50-camp-2026/cfp;
+          '';
+        };
+        # Ticketing is handled by pretix on tickets.n50.lat; keep this name
+        # reachable but permanently redirect it there.
+        "${ticketsDomain}" = {
+          enableACME = true;
+          forceSSL = true;
+          locations."/".extraConfig = ''
+            return 301 https://tickets.n50.lat/n50/n50camp/;
+          '';
+        };
+        "${padDomain}" = {
+          enableACME = true;
+          forceSSL = true;
+          locations."/" = proxyToContainer;
+        };
+      };
     };
   };
 }
