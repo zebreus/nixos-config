@@ -34,26 +34,31 @@ let
         ${label} IN DS 18541 13 2 FEC0C9C609DA438AF67F1E1FD7AA642E871C070948B3767BBCF79D9761132973;
       '';
 
+  # The names the camp uses: the apex plus one subdomain per app.
+  campNames = [ "@" ] ++ [ "engel" "cfp" "pretalx" "fahrplan" "tickets" "pad" "wiki" ];
+
   # The same set of records is published under every base domain and the
   # primary base domain, so all names resolve to the event server. The host
   # nginx then serves the apps on the primary and redirects the base domains to
   # it.
   recordsForZone = ''
     ; Records for the N50 camp event server
-  '' +
-  (staticRecord "@" n50Server) +
-  (staticRecord "engel" n50Server) +
-  (staticRecord "cfp" n50Server) +
-  (staticRecord "pretalx" n50Server) +
-  (staticRecord "fahrplan" n50Server) +
-  (staticRecord "tickets" n50Server) +
-  (staticRecord "pad" n50Server) +
-  (staticRecord "wiki" n50Server);
+  '' + lib.concatMapStrings (name: staticRecord name n50Server) campNames;
+
+  # n50.camp never serves content: its names resolve to the event server, which
+  # answers with a redirect to the name that always points at the current camp
+  # (see ./redirect.nix).
+  redirectZone = ''
+    ; Only redirects, to camp.n50.lat
+  '' + lib.concatMapStrings (name: staticRecord name n50Server) campNames;
 in
 {
   config = lib.mkIf (host != null) {
     modules.dns.zones = lib.mkMerge (
-      [{ ${primaryBaseDomain} = recordsForZone; }]
+      [
+        { ${primaryBaseDomain} = recordsForZone; }
+        { "n50.camp" = redirectZone; }
+      ]
       ++ builtins.map
         (baseDomain: {
           ${baseDomain} = recordsForZone + lib.optionalString (baseDomain == parentBaseDomain) delegation;
