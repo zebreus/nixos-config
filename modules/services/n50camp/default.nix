@@ -4,9 +4,11 @@ let
   cfg = config.meta.self.n50camp;
 
   # The event is reachable under several base domains. Apps run inside the
-  # container only on the canonical (primary) base domain; the other base domains
-  # are served by the host and redirect to the primary (see the host nginx block
-  # at the bottom). The subdomains below therefore always refer to the primary.
+  # container only on the canonical (primary) base domain, which is the event's
+  # year as a zone of its own (2026.camp.n50.lat, see ./dns.nix); the other base
+  # domains are served by the host and redirect to the primary with a week of
+  # caching (see the host nginx block at the bottom). The subdomains below
+  # therefore always refer to the primary.
   primaryBaseDomain = cfg.primaryBaseDomain;
   secondaryBaseDomains = lib.filter (d: d != primaryBaseDomain) cfg.baseDomains;
   # Subdomain prefixes that every base domain exposes. Each one gets DNS records
@@ -523,6 +525,7 @@ in
                 enableACME = true;
                 forceSSL = true;
                 locations."/".extraConfig = ''
+                  add_header Cache-Control "public, max-age=604800" always;
                   return 301 $scheme://${lib.replaceStrings [ base ] [ primaryBaseDomain ] name}$request_uri;
                 '';
               };
