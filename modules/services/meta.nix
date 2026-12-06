@@ -20,6 +20,7 @@
     ./turn/meta.nix
     ./monitoring/meta.nix
     ./event-n50camp/meta.nix
+    ./nowhere/meta.nix
     ./ollama/meta.nix
     ./photos/meta.nix
     ./rudelshopping/meta.nix

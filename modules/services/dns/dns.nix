@@ -47,16 +47,6 @@ in
       coreboot IN CNAME zebreus.github.io.
       custom IN CNAME zebreus.github.io.
       _github-pages-challenge-zebreus IN TXT ${quoteTxtEntry "3a57be146a6065e7abbae1a5783afa"}
-
-      ; Custom VPS
-      nowhere IN A 45.13.237.176
-      nowhere IN AAAA 2a0e:97c0:711:11b::1
-      *.nowhere IN A 45.13.237.176
-      *.nowhere IN AAAA 2a0e:97c0:711:11b::1
-
-      ; WebSocket-to-SSH proxy on blanderdash
-      web.nowhere IN A 49.13.8.171
-      web.nowhere IN AAAA 2a01:4f8:c013:29b1::1
     '';
 
     # Tracks the state of FPGA tooling in rust

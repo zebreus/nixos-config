@@ -88,6 +88,7 @@ in
 
     monitoring.host = "kashenblade";
     homepage.host = "kashenblade";
+    nowhere.host = "blanderdash";
     bird-lg.host = "blanderdash";
 
     ollama.hosts = [ "prandtl" ];

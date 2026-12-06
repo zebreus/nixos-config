@@ -18,6 +18,7 @@
     ./turn
     ./monitoring
     ./event-n50camp
+    ./nowhere
     ./ollama
     ./photos
     ./rudelshopping
