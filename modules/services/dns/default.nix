@@ -51,7 +51,6 @@ in
 {
   imports = [
     ./dns.nix
-    ./externally-managed.nix
     ./knot.nix
   ];
   options = {
