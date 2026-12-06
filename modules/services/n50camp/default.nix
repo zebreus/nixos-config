@@ -11,6 +11,14 @@ let
   # therefore always refer to the primary.
   primaryBaseDomain = cfg.primaryBaseDomain;
   secondaryBaseDomains = lib.filter (d: d != primaryBaseDomain) cfg.baseDomains;
+  # The base domain the primary is a subdomain of. The other base domains
+  # redirect there rather than to the primary, so they follow along when the
+  # camp moves to its next year.
+  parentBaseDomain = lib.findFirst (base: lib.hasSuffix ".${base}" primaryBaseDomain) null cfg.baseDomains;
+  redirectTarget = base:
+    if parentBaseDomain == null || base == parentBaseDomain
+    then primaryBaseDomain
+    else parentBaseDomain;
   # Subdomain prefixes that every base domain exposes. Each one gets DNS records
   # and a secondary-base-domain -> primary redirect (see the host nginx block at
   # the bottom). pretalx/fahrplan are here so e.g. pretalx.n50.camp redirects to
@@ -526,7 +534,7 @@ in
                 forceSSL = true;
                 locations."/".extraConfig = ''
                   add_header Cache-Control "public, max-age=604800" always;
-                  return 301 $scheme://${lib.replaceStrings [ base ] [ primaryBaseDomain ] name}$request_uri;
+                  return 301 $scheme://${lib.replaceStrings [ base ] [ (redirectTarget base) ] name}$request_uri;
                 '';
               };
             })
