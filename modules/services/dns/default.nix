@@ -50,9 +50,9 @@ let
 in
 {
   imports = [
+    ./dns.nix
     ./externally-managed.nix
     ./knot.nix
-    ./machines.nix
   ];
   options = {
     modules.dns.zones = lib.mkOption {
