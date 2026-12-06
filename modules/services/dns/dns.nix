@@ -72,14 +72,14 @@ in
         (builtins.map
           (machine: ''
             ; Public ipv4 entry for ${machine.name}
-            ${machine.name}.outside IN A ${builtins.toString machine.staticIp4}
+            ${machine.name}.outside IN A ${machine.staticIp4}
           '')
           serversWithStaticIpv4)
         ++
         (builtins.map
           (machine: ''
             ; Public ipv6 entry for ${machine.name}
-            ${machine.name}.outside IN AAAA ${builtins.toString machine.staticIp6}
+            ${machine.name}.outside IN AAAA ${machine.staticIp6}
           '')
           serversWithStaticIpv6)
         ++
