@@ -125,7 +125,7 @@ in
 
     n50camp = {
       host = "blanderdash";
-      baseDomains = [ "camp.n50.lat" "n50.camp" ];
+      baseDomains = [ "camp.n50.lat" ];
       # A zone of its own, delegated from camp.n50.lat.
       primaryBaseDomain = "2026.camp.n50.lat";
     };

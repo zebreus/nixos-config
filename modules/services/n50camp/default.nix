@@ -3,26 +3,16 @@ with lib;
 let
   cfg = config.meta.self.n50camp;
 
-  # The event is reachable under several base domains. Apps run inside the
-  # container only on the canonical (primary) base domain, which is the event's
-  # year as a zone of its own (2026.camp.n50.lat, see ./dns.nix); the other base
-  # domains are served by the host and redirect to the primary with a week of
-  # caching (see the host nginx block at the bottom). The subdomains below
-  # therefore always refer to the primary.
+  # The event is reachable under its base domains, one of which is the parent
+  # of the canonical (primary) base domain, the event's year as a zone of its
+  # own (2026.camp.n50.lat, see ./dns.nix). Apps run inside the container only
+  # on the primary; the other base domains are served by the host and redirect
+  # to the primary with a week of caching (see the host nginx block at the
+  # bottom). The subdomains below therefore always refer to the primary.
+  # n50.camp is not one of them: it only redirects to camp.n50.lat (./redirect.nix).
   primaryBaseDomain = cfg.primaryBaseDomain;
   secondaryBaseDomains = lib.filter (d: d != primaryBaseDomain) cfg.baseDomains;
-  # The base domain the primary is a subdomain of. The other base domains
-  # redirect there rather than to the primary, so they follow along when the
-  # camp moves to its next year.
-  parentBaseDomain = lib.findFirst (base: lib.hasSuffix ".${base}" primaryBaseDomain) null cfg.baseDomains;
-  redirectTarget = base:
-    if parentBaseDomain == null || base == parentBaseDomain
-    then primaryBaseDomain
-    else parentBaseDomain;
-  # Subdomain prefixes that every base domain exposes. Each one gets DNS records
-  # and a secondary-base-domain -> primary redirect (see the host nginx block at
-  # the bottom). pretalx/fahrplan are here so e.g. pretalx.n50.camp redirects to
-  # pretalx.camp.n50.lat and fahrplan.n50.camp to fahrplan.camp.n50.lat.
+  # Subdomain prefixes that every base domain exposes.
   subdomains = [ "engel" "cfp" "tickets" "pad" "wiki" "pretalx" "fahrplan" ];
 
   engelDomain = "engel.${primaryBaseDomain}";
@@ -102,7 +92,7 @@ let
   '';
 in
 {
-  imports = [ ./dns.nix ];
+  imports = [ ./dns.nix ./redirect.nix ];
 
   config = mkIf cfg.enable {
     age.secrets = lib.genAttrs secrets (_: { });
@@ -534,7 +524,7 @@ in
                 forceSSL = true;
                 locations."/".extraConfig = ''
                   add_header Cache-Control "public, max-age=604800" always;
-                  return 301 $scheme://${lib.replaceStrings [ base ] [ (redirectTarget base) ] name}$request_uri;
+                  return 301 $scheme://${lib.replaceStrings [ base ] [ primaryBaseDomain ] name}$request_uri;
                 '';
               };
             })
