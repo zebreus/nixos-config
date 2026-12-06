@@ -1,6 +1,52 @@
-# Once there is a router, every machine resolves the dn42 zones through the
-# dn42 nameservers, which it reaches through the router, and trusts the dn42 CA.
+# The mesh is our network in dn42: its addresses are the ones we hold there.
+# Once a router connects it to dn42 (../dn42), every machine resolves dn42's
+# names through dn42's nameservers, which it reaches through the router, and
+# trusts the dn42 CA. Our nameservers then also serve the mesh's names in dn42.
 { config, lib, ... }:
+let
+  inherit (config.meta) ipv4Prefix ipv6Prefix;
+  inherit (import ../dns/helper.nix { inherit lib; }) zoneContent;
+  machines = lib.attrValues config.meta.machines;
+
+  # Our nameservers in dn42, at their mesh addresses.
+  nameservers = map
+    (name:
+      let machine = config.meta.machines.${name}; in {
+        name = "${machine.dns.name}.antibuilding.dn42";
+        ip4 = machine.antibuildingIp4;
+        ip6 = machine.antibuildingIp6;
+        inherit (machine.dns) primary;
+      })
+    (builtins.attrNames config.meta.services.dns.hosts);
+
+  # The reverse zones of the mesh's ranges: the /48 of ipv6Prefix, where a
+  # machine's address ends in ::<address>, and the /27 from .128 on in
+  # ipv4Prefix (RFC 2317).
+  reverseNibbles = hex: lib.concatStringsSep "." (lib.reverseList (lib.stringToCharacters hex));
+  reverse6 = reverseNibbles (lib.concatMapStrings (lib.fixedWidthString 4 "0") (lib.take 3 (lib.splitString ":" ipv6Prefix ++ [ "0" "0" ])));
+  reverseLabel = machine: reverseNibbles (lib.fixedWidthString 20 "0" (toString machine.address));
+  reverse4 = "128/27.${lib.concatStringsSep "." (lib.reverseList (lib.splitString "." ipv4Prefix))}";
+
+  zones = {
+    "antibuilding.dn42" = lib.concatMapStrings
+      (machine: ''
+        ${machine.name} IN AAAA ${machine.antibuildingIp6}
+        ${machine.name} IN A ${machine.antibuildingIp4}
+      '')
+      machines;
+    "zebreus.dn42" = "";
+    "${reverse6}.ip6.arpa" = lib.concatMapStrings
+      (machine: ''
+        ${reverseLabel machine} PTR ${machine.name}.antibuilding.dn42.
+      '')
+      machines;
+    "${reverse4}.in-addr.arpa" = lib.concatMapStrings
+      (machine: ''
+        ${toString (machine.address + 128)} PTR ${machine.name}.antibuilding.dn42.
+      '')
+      machines;
+  };
+in
 {
   config = lib.mkIf (config.meta.services.dn42.host != null) {
     # From https://ca.dn42.us/crt/root-ca.crt
@@ -82,5 +128,7 @@
         addTA('10.in-addr.arpa.', "3096 10 2 1fa3673dc2cf9ffa82b429bf25405b44931460b7263a081d586cc61f003a10a2")
       '';
     };
+
+    modules.dns.zones = lib.mkIf config.meta.self.dns.enable (lib.mapAttrs (zone: records: lib.mkMerge [ (zoneContent zone nameservers) records ]) zones);
   };
 }

@@ -1,6 +1,6 @@
 # The antibuilding mesh: every machine in meta.machines is on it, with WireGuard
-# tunnels routed by babel. Its only setting is the gateway for the unmanaged
-# machines.
+# tunnels routed by babel. It is our network in dn42 (./dn42.nix). Its only
+# setting is the gateway for the unmanaged machines.
 import ../../helpers/meta-service.nix "vpn" ({ config, lib, ... }: {
   cardinality = "none";
   extraServiceOptions.gateway = lib.mkOption {

@@ -1,5 +1,5 @@
 # A WireGuard tunnel for every enabled peering that isn't on the CCCB exchange.
-# The container's bird peers over it (./guest.nix).
+# The container's bird peers over it (./default.nix).
 { lib, config, ... }:
 let
   peerings = lib.filterAttrs (_: peering: peering.enable && !(peering ? neighbors)) (import ./peerings.nix);
