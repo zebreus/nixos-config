@@ -17,9 +17,9 @@ let
   # The networks on the exchange whose routes the rest of the mesh gets.
   meshOrigins = lib.concatMap (peering: lib.attrNames peering.prefixes) (lib.attrValues exchange);
 
-  # Our address on the exchange LAN by family, which the peers there expect as
-  # the next hop of our routes.
-  exchangeAddress = v6: lib.head (lib.splitString "/" (lib.findFirst (address: lib.hasInfix ":" address == v6) (throw "no address of this family on the exchange") config.systemd.network.networks.cccb.address));
+  # Our address on the exchange by family, which the peers there expect as the
+  # next hop of our routes. The box puts it on the LAN for them.
+  exchangeAddress = v6: lib.head (lib.splitString "/" (lib.findFirst (address: lib.hasInfix ":" address == v6) (throw "no address of this family on the exchange") config.systemd.network.networks.cccb_wg.address));
 
   # pasta hands the peers' connections from the tunnels to the container's
   # link-local address on eth0. It can't connect to link-local addresses in the
@@ -329,7 +329,7 @@ in
         filter container_routes {
             case bgp_path.first {
                 ${lib.concatStringsSep "\n        " (lib.mapAttrsToList (interface: peering: "${peering.asNumber}: { ifname = \"${interface}\"; gw = ${peering.peerLinkLocal}; }") tunnels)}
-                else: { ifname = "cccb"; gw = bgp_next_hop; }
+                else: { ifname = "cccb_wg"; gw = bgp_next_hop; }
             }
             if bgp_path.last ~ [ ${lib.concatStringsSep ", " meshOrigins} ] then to_mesh = true;
             accept;

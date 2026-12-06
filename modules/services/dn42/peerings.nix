@@ -74,11 +74,11 @@
     publicWireguardKey = "saICY1kV8JbuPOQNQLtm9TnVP2CuxC0qFSkd69pEKQQ=";
     publicWireguardPort = "2";
   };
-  # The route server of the CCCB exchange.
+  # The route server of the CCCB exchange. The exchange carries IPv6 only.
   cccb_rs = {
     enable = true;
     asNumber = "64999";
-    neighbors = [ "10.55.0.251" "2001:db8:55::251" ];
+    neighbors = [ "2001:db8:55::251" ];
     # aprl's route6 objects in the RIPE database.
     prefixes."208709" = [
       "2a0e:8f02:2031::/48"
