@@ -31,8 +31,8 @@ let
     let
       ns = nameservers (
         lib.hasSuffix ".dn42" zone
-        || lib.hasSuffix ".${reverse6Prefix}.ip6.arpa" zone
-        || lib.hasSuffix ".${reverse4Prefix}.in-addr.arpa" zone
+        || lib.hasSuffix "${reverse6Prefix}.ip6.arpa" zone
+        || lib.hasSuffix "${reverse4Prefix}.in-addr.arpa" zone
       );
     in
     lib.mkMerge ([
