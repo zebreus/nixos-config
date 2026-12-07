@@ -26,13 +26,13 @@ let
   # The records every zone we are authoritative for shares: the prologue, the
   # nameservers, and their names inside the zone. The zones we serve in dn42
   # get its nameservers: the dn42 names, and the reverse zones of the mesh's
-  # ranges (fd10:2030::/48 and 172.20.179.128/27).
+  # prefixes (fd10:2030 and 172.20.179).
   zoneContent = zone:
     let
       ns = nameservers (
         lib.hasSuffix ".dn42" zone
-        || lib.hasSuffix ".3.0.2.0.1.d.f.ip6.arpa" zone
-        || lib.hasSuffix "179.20.172.in-addr.arpa" zone
+        || lib.hasSuffix ".${reverse6Prefix}.ip6.arpa" zone
+        || lib.hasSuffix ".${reverse4Prefix}.in-addr.arpa" zone
       );
     in
     lib.mkMerge ([
@@ -112,11 +112,13 @@ let
 
   # The reverse zones of the mesh's ranges: the /48 of ipv6Prefix, where a
   # machine's address ends in ::<address>, and the /27 from .128 on in
-  # ipv4Prefix (RFC 2317).
+  # ipv4Prefix (RFC 2317). The prefixes themselves name the parent zones.
   reverseNibbles = hex: lib.concatStringsSep "." (lib.reverseList (lib.stringToCharacters hex));
+  reverse6Prefix = reverseNibbles (lib.concatMapStrings (lib.fixedWidthString 4 "0") (lib.splitString ":" ipv6Prefix));
+  reverse4Prefix = lib.concatStringsSep "." (lib.reverseList (lib.splitString "." ipv4Prefix));
   reverse6 = reverseNibbles (lib.concatMapStrings (lib.fixedWidthString 4 "0") (lib.take 3 (lib.splitString ":" ipv6Prefix ++ [ "0" "0" ])));
   reverseLabel = machine: reverseNibbles (lib.fixedWidthString 20 "0" (toString machine.address));
-  reverse4 = "128/27.${lib.concatStringsSep "." (lib.reverseList (lib.splitString "." ipv4Prefix))}";
+  reverse4 = "128/27.${reverse4Prefix}";
 
   # The dn42 zones we are authoritative for. Only their nameservers differ, so
   # they get the same zone records as the public ones from their own list.
