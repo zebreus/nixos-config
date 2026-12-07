@@ -79,7 +79,8 @@
     enable = true;
     asNumber = "64999";
     neighbors = [ "2001:db8:55::251" ];
-    # aprl's route6 objects in the RIPE database.
+    # aprl's route6 objects in the RIPE database. The box at the exchange
+    # routes them as well (./cccb.nix).
     prefixes."208709" = [
       "2a0e:8f02:2031::/48"
       "2a0e:8f02:2032::/48"
