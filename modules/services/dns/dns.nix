@@ -5,16 +5,26 @@ let
   inherit (import ./helper.nix { inherit lib; }) quoteTxtEntry zoneContent;
   inherit (config.meta) ipv4Prefix ipv6Prefix;
 
-  # Our nameservers, by their names in the main domain.
-  nameservers = map
+  # Our nameservers, under the names they have in `domain` and at the addresses
+  # `ip4` and `ip6` give for a machine.
+  nameserversIn = domain: ip4: ip6: map
     (name:
       let machine = config.meta.machines.${name}; in {
-        name = "${machine.dns.name}.${config.modules.dns.mainDomain}";
-        ip4 = machine.staticIp4;
-        ip6 = machine.staticIp6;
+        name = "${machine.dns.name}.${domain}";
+        ip4 = ip4 machine;
+        ip6 = ip6 machine;
         inherit (machine.dns) primary;
       })
     (builtins.attrNames config.meta.services.dns.hosts);
+
+  nameservers = nameserversIn config.modules.dns.mainDomain
+    (machine: machine.staticIp4)
+    (machine: machine.staticIp6);
+
+  # The same machines in dn42, at their mesh addresses.
+  dn42Nameservers = nameserversIn "antibuilding.dn42"
+    (machine: machine.antibuildingIp4)
+    (machine: machine.antibuildingIp6);
 
   # The public zones we are authoritative for.
   managedZones = [
@@ -69,19 +79,6 @@ let
       ${machine.name} IN A ${machine.antibuildingIp4}
     '')
     machines;
-
-  # Our network in dn42: the machines under their dn42 names at their mesh
-  # addresses, served by our nameservers under their dn42 names, also at their
-  # mesh addresses.
-  dn42Nameservers = map
-    (name:
-      let machine = config.meta.machines.${name}; in {
-        name = "${machine.dns.name}.antibuilding.dn42";
-        ip4 = machine.antibuildingIp4;
-        ip6 = machine.antibuildingIp6;
-        inherit (machine.dns) primary;
-      })
-    (builtins.attrNames config.meta.services.dns.hosts);
 
   # The reverse zones of the mesh's ranges: the /48 of ipv6Prefix, where a
   # machine's address ends in ::<address>, and the /27 from .128 on in
