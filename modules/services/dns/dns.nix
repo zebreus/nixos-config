@@ -5,26 +5,23 @@ let
   inherit (import ./helper.nix { inherit lib; }) quoteTxtEntry zoneContent;
   inherit (config.meta) ipv4Prefix ipv6Prefix;
 
-  # Our nameservers, under the names they have in `domain` and at the addresses
-  # `ip4` and `ip6` give for a machine.
-  nameserversIn = domain: ip4: ip6: map
+  # Our nameservers, by their public names and addresses, or in dn42 by their
+  # dn42 names and mesh addresses.
+  nameservers = dn42: map
     (name:
-      let machine = config.meta.machines.${name}; in {
-        name = "${machine.dns.name}.${domain}";
-        ip4 = ip4 machine;
-        ip6 = ip6 machine;
+      let machine = config.meta.machines.${name}; in
+      if dn42 then {
+        name = "${machine.dns.name}.antibuilding.dn42";
+        ip4 = machine.antibuildingIp4;
+        ip6 = machine.antibuildingIp6;
+        inherit (machine.dns) primary;
+      } else {
+        name = "${machine.dns.name}.${config.modules.dns.mainDomain}";
+        ip4 = machine.staticIp4;
+        ip6 = machine.staticIp6;
         inherit (machine.dns) primary;
       })
     (builtins.attrNames config.meta.services.dns.hosts);
-
-  nameservers = nameserversIn config.modules.dns.mainDomain
-    (machine: machine.staticIp4)
-    (machine: machine.staticIp6);
-
-  # The same machines in dn42, at their mesh addresses.
-  dn42Nameservers = nameserversIn "antibuilding.dn42"
-    (machine: machine.antibuildingIp4)
-    (machine: machine.antibuildingIp6);
 
   # The public zones we are authoritative for.
   managedZones = [
@@ -115,9 +112,9 @@ in
 {
   config.modules.dns.zones = lib.mkMerge [
     # Every public zone gets the records all our zones share.
-    (lib.genAttrs managedZones (zone: zoneContent zone nameservers))
+    (lib.genAttrs managedZones (zone: zoneContent zone (nameservers false)))
     # So do the dn42 zones, with the nameservers under their dn42 names.
-    (lib.genAttrs dn42Zones (zone: zoneContent zone dn42Nameservers))
+    (lib.genAttrs dn42Zones (zone: zoneContent zone (nameservers true)))
     reverseRecords
 
     {
