@@ -41,65 +41,75 @@ in
   };
 
   config = lib.mkIf thisServer.dns.enable {
-    age.secrets.knot_transport_key = {
-      owner = "knot";
-      group = "knot";
-      mode = "0400";
-    };
+    age.secrets.knot_transport_key = { };
 
-    networking.firewall.allowedTCPPorts = [ 53 ];
-    networking.firewall.allowedUDPPorts = [ 53 ];
-    services.knot = {
-      enable = true;
-      keyFiles = [ config.age.secrets.knot_transport_key.path ];
-      settings = {
-        remote = map
-          (machine: {
-            id = machine.name;
+    # knot in a gVisor sandbox. The host forwards 53 on all of its addresses,
+    # and the guest sees the real peers, which the ACL below relies on.
+    isocon.knot = {
+      tcpPorts = [{ port = 53; mode = "global"; ipv6 = true; }];
+      udpPorts = [{ port = 53; mode = "global"; ipv6 = true; }];
+      # Transfers and notifies between the servers, over the mesh first.
+      outgoingTcpPorts = [{ port = 53; internal = true; }];
+      outgoingUdpPorts = [{ port = 53; internal = true; }];
+      persist = [{ path = "/var/lib/knot"; }];
+      credentials.knot_transport_key = config.age.secrets.knot_transport_key.path;
+      config.systemd.services.knot.serviceConfig.LoadCredential = [ "knot_transport_key" ];
+      config.services.knot = {
+        enable = true;
+        keyFiles = [ "/run/credentials/knot.service/knot_transport_key" ];
+        settings = {
+          remote = map
+            (machine: {
+              id = machine.name;
+              key = "knot_transfer_key";
+              address = map (address: "${address}@53") (addresses machine);
+            })
+            servers;
+
+          server.listen = map (address: "${address}@53") [ config.isocon.knot.address4 config.isocon.knot.address6 ];
+          log.syslog.any = "info";
+          # The zone files are in the store, so knot never writes them.
+          template.default.zonefile-sync = -1;
+
+          # The secondaries pull the zones from the primary when it notifies them.
+          acl = [{
+            id = "antibuilding";
             key = "knot_transfer_key";
-            address = map (address: "${address}@53") (addresses machine);
-          })
-          servers;
+            address = lib.concatMap addresses servers;
+            action = [ "transfer" "notify" ];
+          }];
+          policy = [{
+            id = "normal-signatures";
+            signing-threads = 2;
+            algorithm = "ECDSAP256SHA256";
+            zsk-lifetime = "17d";
+            ksk-lifetime = "0";
+            reproducible-signing = true;
+          }];
 
-        server.listen = map (address: "${address}@53") (addresses thisServer);
-        log.syslog.any = "info";
-        # The zone files are in the store, so knot never writes them.
-        template.default.zonefile-sync = -1;
-
-        # The secondaries pull the zones from the primary when it notifies them.
-        acl = [{
-          id = "antibuilding";
-          key = "knot_transfer_key";
-          address = lib.concatMap addresses servers;
-          action = [ "transfer" "notify" ];
-        }];
-        policy = [{
-          id = "normal-signatures";
-          signing-threads = 2;
-          algorithm = "ECDSAP256SHA256";
-          zsk-lifetime = "17d";
-          ksk-lifetime = "0";
-          reproducible-signing = true;
-        }];
-
-        zone = lib.mapAttrs
-          (name: _: {
-            acl = [ "antibuilding" ];
-            journal-content = "all";
-          } // (if thisServer.dns.primary then {
-            storage = knotZonesEnv;
-            file = "${name}.zone";
-            zonefile-load = "difference-no-serial";
-            serial-policy = "dateserial";
-            notify = map (machine: machine.name) secondaries;
-            dnssec-signing = true;
-            dnssec-policy = "normal-signatures";
-          } else {
-            master = [ config.meta.services.dns.primary ];
-            zonefile-load = "none";
-          }))
-          config.modules.dns.zones;
+          zone = lib.mapAttrs
+            (name: _: {
+              acl = [ "antibuilding" ];
+              journal-content = "all";
+            } // (if thisServer.dns.primary then {
+              storage = knotZonesEnv;
+              file = "${name}.zone";
+              zonefile-load = "difference-no-serial";
+              serial-policy = "dateserial";
+              notify = map (machine: machine.name) secondaries;
+              dnssec-signing = true;
+              dnssec-policy = "normal-signatures";
+            } else {
+              master = [ config.meta.services.dns.primary ];
+              zonefile-load = "none";
+            }))
+            config.modules.dns.zones;
+        };
       };
     };
+
+    # pasta's port for 53, see isocon's tcpPorts.
+    networking.firewall.allowedTCPPorts = [ 30053 ];
+    networking.firewall.allowedUDPPorts = [ 30053 ];
   };
 }
