@@ -81,7 +81,7 @@ in
     };
 
     # The unmanaged machines reach the mesh through kashenblade.
-    vpn.gateway = "kashenblade";
+    vpnGateway.host = "kashenblade";
 
     # The dn42 peering router.
     dn42Router.host = "kashenblade";

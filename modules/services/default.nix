@@ -24,5 +24,6 @@
     ./rudelshopping
     ./suckmore-org
     ./vpn
+    ./vpn-gateway
   ];
 }

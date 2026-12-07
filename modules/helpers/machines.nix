@@ -53,7 +53,7 @@ let
       readOnly = true;
       default = self.config.sshPublicKey != null;
       defaultText = literalExpression "sshPublicKey != null";
-      description = "Whether this config deploys the machine, which it does if the machine's SSH host key is known. Unmanaged machines only reach the mesh through the gateway (meta.services.vpn.gateway).";
+      description = "Whether this config deploys the machine, which it does if the machine's SSH host key is known. Unmanaged machines only reach the mesh through the gateway (meta.services.vpnGateway).";
     };
 
     auto-maintenance = {
