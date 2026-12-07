@@ -39,7 +39,7 @@ let
     (builtins.attrValues cfg));
   localLowPorts = lib.filter ({ mode, ... }: mode == "local") lowPorts;
   globalLowPorts = lib.filter ({ mode, ... }: mode == "global") lowPorts;
-  redirects = match: lib.concatMapStrings ({ protocol, port, ... }: "${match} ${protocol} dport ${toString port} redirect to :${toString (pastaPort port)}\n");
+  redirects = match: lib.concatMapStrings ({ protocol, port, ... }: "${match} ${protocol} dport ${toString port} dnat to :${toString (pastaPort port)}\n");
 
   # The ports that each container may connect to on local, internal or global
   # addresses, as UID . protocol . port.
@@ -197,9 +197,9 @@ in
         }
 
         # Ports below 1024 to pasta's ports for them: global ones from other
-        # machines, and all from the host itself. There, redirect also changes
-        # the address to loopback, where pasta listens for every port. A global
-        # port leaves the host's loopback addresses to the host, like
+        # machines, and all from the host itself. Only the port changes, so
+        # pasta's addresses decide who gets through, as for the other ports. A
+        # global port leaves the host's loopback addresses to the host, like
         # systemd-resolved's 127.0.0.53:53.
         chain redirect-in {
           type nat hook prerouting priority dstnat; policy accept;
