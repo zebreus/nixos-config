@@ -56,7 +56,7 @@ let
           (lib.optional (nameserver.ip6 != null) "${lib.removeSuffix ".${zone}" nameserver.name} AAAA ${nameserver.ip6}"))
       (lib.filter (nameserver: lib.hasSuffix ".${zone}" nameserver.name) ns)));
 
-  # The public zones we are authoritative for.
+  # The zones we are authoritative for.
   managedZones = [
     config.meta.domain
     # Used for my external stuff. Matrix, mail, etc.
@@ -89,6 +89,11 @@ let
     "gulasch.site"
     # Parody of suckless.org (see services/suckmore-org/dns.nix)
     "suckmore.org"
+    # The mesh in dn42: its names and the reverse zones of its ranges
+    "antibuilding.dn42"
+    "zebreus.dn42"
+    "${reverse6}.ip6.arpa"
+    "${reverse4}.in-addr.arpa"
   ];
 
   machines = lib.attrValues config.meta.machines;
@@ -120,15 +125,6 @@ let
   reverseLabel = machine: reverseNibbles (lib.fixedWidthString 20 "0" (toString machine.address));
   reverse4 = "128/27.${reverse4Prefix}";
 
-  # The dn42 zones we are authoritative for. Only their nameservers differ, so
-  # they get the same zone records as the public ones from their own list.
-  dn42Zones = [
-    "antibuilding.dn42"
-    "zebreus.dn42"
-    "${reverse6}.ip6.arpa"
-    "${reverse4}.in-addr.arpa"
-  ];
-
   # PTR records for the mesh's addresses; the other dn42 zones' content is
   # defined above.
   reverseRecords = {
@@ -147,7 +143,7 @@ in
 {
   config.modules.dns.zones = lib.mkMerge [
     # Every zone gets the records all our zones share.
-    (lib.genAttrs (managedZones ++ dn42Zones) (zone: zoneContent zone))
+    (lib.genAttrs managedZones (zone: zoneContent zone))
     reverseRecords
 
     {
