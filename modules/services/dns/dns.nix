@@ -24,10 +24,10 @@ let
     (builtins.attrNames config.meta.services.dns.hosts);
 
   # The records every zone we are authoritative for shares: the prologue, the
-  # nameservers, and their names inside the zone. dn42 zones, including their
-  # reverse zones, are served by the dn42 nameservers.
+  # nameservers, and their names inside the zone. The zones we serve in dn42,
+  # including the reverse zones of the mesh's ranges, get its nameservers.
   zoneContent = zone:
-    let ns = nameservers (lib.hasSuffix ".dn42" zone || lib.hasSuffix ".arpa" zone);
+    let ns = nameservers (builtins.elem zone dn42Zones);
     in
     lib.mkMerge ([
       (lib.mkBefore ''
