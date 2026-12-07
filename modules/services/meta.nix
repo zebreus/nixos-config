@@ -5,7 +5,6 @@
   imports = [
     ./backup/meta.nix
     ./besserestrichliste/meta.nix
-    ./bird-lg/meta.nix
     ./chaosdarmstadt/meta.nix
     ./dn42/meta.nix
     ./dns/meta.nix

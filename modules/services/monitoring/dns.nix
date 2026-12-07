@@ -5,8 +5,10 @@ let
 in
 {
   config.modules.dns.zones.${config.modules.dns.mainDomain} = ''
-    ; Entries for grafana
+    ; Entries for grafana and its looking glass
     grafana IN A ${grafanaServer.staticIp4}
     grafana IN AAAA ${grafanaServer.staticIp6}
+    lg IN A ${grafanaServer.staticIp4}
+    lg IN AAAA ${grafanaServer.staticIp6}
   '';
 }

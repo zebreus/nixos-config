@@ -252,6 +252,14 @@ in
             '';
           };
 
+          # The dn42 sessions for the monitoring host, which the host's own
+          # exporter (../vpn) doesn't see.
+          services.prometheus.exporters.bird = {
+            enable = true;
+            listenAddress = "[::]";
+            port = 9325;
+          };
+
           systemd = {
             # bird without a kernel protocol only binds port 179, so
             # NET_BIND_SERVICE from the sandbox is enough. The NixOS unit also
@@ -284,11 +292,15 @@ in
             };
           };
         };
-      tcpPorts = [{ port = 179; mode = "global"; ipv4 = true; ipv6 = true; }];
+      tcpPorts = [
+        { port = 179; mode = "global"; ipv4 = true; ipv6 = true; }
+        { port = 9325; mode = "global"; ipv4 = false; ipv6 = true; }
+      ];
       # The exchange's IPv6 LAN counts as public for pasta.
       outgoingTcpPorts = [{ port = 179; internal = true; } { port = 53; } { port = 443; }];
       maxMemory = 2;
     };
+    monitoring.scrapePorts = [ 9325 ];
 
     services.bird = {
       enable = true;

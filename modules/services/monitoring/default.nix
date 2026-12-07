@@ -5,11 +5,15 @@ let
   machines = config.meta.managedMachines;
   domain = "grafana.${config.meta.domain}";
 
+  # One target per machine, labelled with the machine's name.
   mkJob = job_name: port: machines: {
     inherit job_name;
-    static_configs = [{
-      targets = builtins.map (machine: "[${machine.antibuildingIp6}]:${toString port}") machines;
-    }];
+    static_configs = map
+      (machine: {
+        targets = [ "[${machine.antibuildingIp6}]:${toString port}" ];
+        labels.machine = machine.name;
+      })
+      machines;
   };
 in
 {
@@ -18,6 +22,7 @@ in
   imports = [
     ./acme-metrics.nix
     ./dns.nix
+    ./looking-glass.nix
     ./node-exporter.nix
     ./scrape-target.nix
   ];
@@ -32,7 +37,7 @@ in
     # the exporters' ports, on the mesh.
     isocon.monitoring = {
       tcpPorts = [{ port = 2342; ipv6 = true; }];
-      outgoingTcpPorts = map (port: { inherit port; local = true; internal = true; global = false; }) [ exporters.node.port exporters.bird.port exporters.postfix.port 9641 ];
+      outgoingTcpPorts = map (port: { inherit port; local = true; internal = true; global = false; }) [ exporters.node.port exporters.bird.port exporters.postfix.port 9325 9641 ];
       outgoingUdpPorts = [ ];
       persist = [{ path = "/var/lib/grafana"; } { path = "/var/lib/prometheus2"; }];
       credentials = {
@@ -50,7 +55,6 @@ in
               http_port = 2342;
               http_addr = "::";
             };
-            "auth.anonymous".enabled = true;
             security = {
               secret_key = "$__file{/run/credentials/grafana.service/secret_key}";
               admin_password = "$__file{/run/credentials/grafana.service/admin_password}";
@@ -85,6 +89,8 @@ in
             (mkJob "bird" exporters.bird.port machines)
             (mkJob "postfix" exporters.postfix.port (lib.filter (machine: machine.mail.enable) machines))
             (mkJob "turn" 9641 (lib.filter (machine: machine.turn.enable) machines))
+            # The bird of the dn42 router's container (../dn42).
+            (mkJob "dn42" 9325 (lib.filter (machine: machine.dn42.enable) machines))
             {
               job_name = "prometheus";
               static_configs = [{ targets = [ "localhost:${toString config.services.prometheus.port}" ]; }];

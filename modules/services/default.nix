@@ -3,7 +3,6 @@
   imports = [
     ./backup
     ./besserestrichliste
-    ./bird-lg
     ./chaosdarmstadt
     ./dn42
     ./dns
