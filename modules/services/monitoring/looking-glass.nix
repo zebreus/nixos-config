@@ -10,15 +10,15 @@ let
   # UUID as the token, and it's no secret: anyone may look.
   token = "568832b671cc421f840b0bf41dd408f1";
 
-  router = config.meta.services.dn42.host;
-  peerings = lib.filterAttrs (_: peering: peering.enable) (import ../dn42/peerings.nix);
+  router = config.meta.services.dn42Router.host;
+  peerings = lib.filterAttrs (_: peering: peering.enable) (import ../dn42-router/peerings.nix);
   tunnels = builtins.attrNames (lib.filterAttrs (_: peering: !(peering ? neighbors)) peerings);
   sessions = ''job="dn42", proto="BGP", name!="to_host"'';
   # Series from before the targets had a machine label have none.
   babel = ''job="bird", proto="Babel", machine!=""'';
 
   # The AS of every session as a query, as bird only knows them by name. An
-  # exchange peering has a session per address family (../dn42).
+  # exchange peering has a session per address family (../dn42-router).
   sessionNames = name: peering:
     if peering ? neighbors
     then map (neighbor: "${name}_v${if lib.hasInfix ":" neighbor then "6" else "4"}") peering.neighbors

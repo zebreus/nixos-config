@@ -76,8 +76,8 @@ function generateConfig {
 END_HEREDOC
     )
 
-    perl -pi -e '$_ = qq('"$VPN_CONFIG"'\n) . $_ if /MARKER_PEERING_CONFIGURATIONS/' modules/services/dn42/peerings.nix
-    nix fmt modules/services/dn42/peerings.nix
+    perl -pi -e '$_ = qq('"$VPN_CONFIG"'\n) . $_ if /MARKER_PEERING_CONFIGURATIONS/' modules/services/dn42-router/peerings.nix
+    nix fmt modules/services/dn42-router/peerings.nix
 }
 
 set -e

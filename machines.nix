@@ -84,7 +84,7 @@ in
     vpn.gateway = "kashenblade";
 
     # The dn42 peering router.
-    dn42.host = "kashenblade";
+    dn42Router.host = "kashenblade";
 
     monitoring.host = "kashenblade";
     homepage.host = "kashenblade";

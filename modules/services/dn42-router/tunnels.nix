@@ -6,7 +6,7 @@ let
   forEachPeering = f: lib.mkMerge (lib.mapAttrsToList f peerings);
 in
 {
-  config = lib.mkIf config.meta.self.dn42.enable {
+  config = lib.mkIf config.meta.self.dn42Router.enable {
     age.secrets = forEachPeering (networkName: peering: {
       ${networkName} = {
         name = "${networkName}_dn42";

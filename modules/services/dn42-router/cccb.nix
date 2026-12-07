@@ -20,7 +20,7 @@ let
     (lib.attrValues (lib.filterAttrs (_: peering: peering.enable && peering ? neighbors) (import ./peerings.nix)));
 in
 {
-  config = lib.mkIf config.meta.self.dn42.enable {
+  config = lib.mkIf config.meta.self.dn42Router.enable {
     age.secrets.cccb = {
       name = "cccb_dn42";
       owner = "systemd-network";

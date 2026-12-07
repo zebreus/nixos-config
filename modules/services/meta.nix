@@ -6,7 +6,7 @@
     ./backup/meta.nix
     ./besserestrichliste/meta.nix
     ./chaosdarmstadt/meta.nix
-    ./dn42/meta.nix
+    ./dn42-router/meta.nix
     ./dns/meta.nix
     ./essen-jetzt/meta.nix
     ./event-darmfest/meta.nix

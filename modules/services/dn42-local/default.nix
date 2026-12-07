@@ -1,11 +1,11 @@
-# The mesh is our network in dn42: its addresses are the ones we hold there.
-# Once a router connects it to dn42 (../dn42), every machine resolves dn42's
-# names through dn42's nameservers, which it reaches through the router, and
-# trusts the dn42 CA. The mesh's own names are served by our nameservers (see
-# ../dns).
+# What every machine needs to use dn42 once a router connects the mesh to it
+# (../dn42-router): it resolves dn42's names through dn42's nameservers, which
+# it reaches through the router, and trusts the dn42 CA. The resolver itself is
+# in ../../common/dns-resolver.nix. The mesh's own names in dn42 are served by
+# our nameservers (../dns).
 { config, lib, ... }:
 {
-  config = lib.mkIf (config.meta.services.dn42.host != null) {
+  config = lib.mkIf (config.meta.services.dn42Router.host != null) {
     # From https://ca.dn42.us/crt/root-ca.crt
     security.pki.certificateFiles = [ ./dn42-ca.crt ];
 

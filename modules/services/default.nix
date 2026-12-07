@@ -4,7 +4,8 @@
     ./backup
     ./besserestrichliste
     ./chaosdarmstadt
-    ./dn42
+    ./dn42-local
+    ./dn42-router
     ./dns
     ./essen-jetzt
     ./event-darmfest

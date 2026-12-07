@@ -1,4 +1,4 @@
-# The dn42 peerings of the router (meta.services.dn42). Only the enabled ones
+# The dn42 peerings of the router (meta.services.dn42Router). Only the enabled ones
 # get BGP sessions. Peerings with neighbors are on the CCCB exchange
 # (./cccb.nix) and outside dn42: we only take their prefixes listed by origin
 # AS, and only give them our own network. The others get a tunnel and a

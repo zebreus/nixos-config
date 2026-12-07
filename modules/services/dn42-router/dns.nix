@@ -2,7 +2,7 @@
 # which point at the router. The mesh's own names in dn42 are in ../dns.
 { lib, config, ... }:
 let
-  inherit (config.meta.services.dn42) host;
+  inherit (config.meta.services.dn42Router) host;
   peerings = lib.filterAttrs (_: peering: peering.enable && !(peering ? neighbors)) (import ./peerings.nix);
 in
 {

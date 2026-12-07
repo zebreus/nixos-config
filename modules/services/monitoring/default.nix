@@ -89,8 +89,8 @@ in
             (mkJob "bird" exporters.bird.port machines)
             (mkJob "postfix" exporters.postfix.port (lib.filter (machine: machine.mail.enable) machines))
             (mkJob "turn" 9641 (lib.filter (machine: machine.turn.enable) machines))
-            # The bird of the dn42 router's container (../dn42).
-            (mkJob "dn42" 9325 (lib.filter (machine: machine.dn42.enable) machines))
+            # The bird of the dn42 router's container (../dn42-router).
+            (mkJob "dn42" 9325 (lib.filter (machine: machine.dn42Router.enable) machines))
             {
               job_name = "prometheus";
               static_configs = [{ targets = [ "localhost:${toString config.services.prometheus.port}" ]; }];

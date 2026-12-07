@@ -2,8 +2,8 @@
 # (./cccb.nix) on the host, and bird in an isolated container that speaks BGP
 # over them. The host's bird takes the routes from the container, installs them
 # in the kernel and hands some to babel. The rest of the mesh only learns
-# summary routes for dn42 from it. What every machine needs from dn42 once
-# there is a router is in ../vpn/dn42.nix.
+# summary routes for dn42 from it. What every machine needs to use dn42 is in
+# ../dn42-local.
 { config, lib, pkgs, ... }:
 let
   thisMachine = config.meta.self;
@@ -89,7 +89,7 @@ in
     ./tunnels.nix
   ];
 
-  config = lib.mkIf thisMachine.dn42.enable {
+  config = lib.mkIf thisMachine.dn42Router.enable {
     # TODO: Add proper IP filtering https://dn42.eu/howto/networksettings#other-non-trivial-pitfalls
     boot.kernel.sysctl = lib.mkMerge (map (machine: { "net.ipv4.conf.${machine.vpn.interface}.rp_filter" = 0; }) config.meta.self.vpn.peers);
 
