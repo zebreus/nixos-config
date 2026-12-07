@@ -37,7 +37,6 @@ let
   lowPorts = lib.filter ({ port, ... }: lib.isInt port && port < 1024) (lib.concatMap
     (container: map (p: p // { protocol = "tcp"; }) container.tcpPorts ++ map (p: p // { protocol = "udp"; }) container.udpPorts)
     (builtins.attrValues cfg));
-  localLowPorts = lib.filter ({ mode, ... }: mode == "local") lowPorts;
   globalLowPorts = lib.filter ({ mode, ... }: mode == "global") lowPorts;
   redirects = match: lib.concatMapStrings ({ protocol, port, ... }: "${match} ${protocol} dport ${toString port} dnat to :${toString (pastaPort port)}\n");
 
@@ -198,9 +197,9 @@ in
 
         # Ports below 1024 to pasta's ports for them: global ones from other
         # machines, and all from the host itself. Only the port changes, so
-        # pasta's addresses decide who gets through, as for the other ports. A
-        # global port leaves the host's loopback addresses to the host, like
-        # systemd-resolved's 127.0.0.53:53.
+        # pasta's addresses decide who gets through, as for the other ports. Of
+        # 127.0.0.0/8, only pasta's 127.0.0.1 leads to the containers; the rest
+        # stays the host's, like systemd-resolved's 127.0.0.53:53.
         chain redirect-in {
           type nat hook prerouting priority dstnat; policy accept;
           ${redirects "fib daddr type local" globalLowPorts}
@@ -208,9 +207,9 @@ in
 
         chain redirect-out {
           type nat hook output priority dstnat; policy accept;
-          ${redirects "fib daddr type local" localLowPorts}
-          ${redirects "fib daddr type local ip daddr != 127.0.0.0/8" globalLowPorts}
-          ${redirects "fib daddr type local ip6 daddr != ::1" globalLowPorts}
+          ${redirects "fib daddr type local ip daddr != 127.0.0.0/8" lowPorts}
+          ${redirects "ip daddr 127.0.0.1" lowPorts}
+          ${redirects "meta nfproto ipv6 fib daddr type local" lowPorts}
         }
       '';
     };
