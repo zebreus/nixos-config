@@ -108,7 +108,7 @@ let
 
   # Every machine under its own name, at its mesh addresses. Valid in any zone
   # whose origin these names belong to, public or dn42.
-  meshRecords = lib.concatMapStrings
+  insideRecords = lib.concatMapStrings
     (machine: ''
       ${machine.name} IN AAAA ${machine.antibuildingIp6}
       ${machine.name} IN A ${machine.antibuildingIp4}
@@ -152,7 +152,7 @@ in
           ; Public and internal entry for each machine
         ''
         outsideRecords
-        meshRecords
+        insideRecords
       ];
     }
 
@@ -161,7 +161,7 @@ in
         ''
           ; Every machine, at its mesh addresses
         ''
-        meshRecords
+        insideRecords
       ];
     }
 
