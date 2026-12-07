@@ -124,27 +124,25 @@ let
   reverse6 = reverseNibbles (lib.concatMapStrings (lib.fixedWidthString 4 "0") (lib.take 3 (lib.splitString ":" ipv6Prefix ++ [ "0" "0" ])));
   reverseLabel = machine: reverseNibbles (lib.fixedWidthString 20 "0" (toString machine.address));
   reverse4 = "128/27.${reverse4Prefix}";
-
-  # PTR records for the mesh's addresses; the other dn42 zones' content is
-  # defined above.
-  reverseRecords = {
-    "${reverse6}.ip6.arpa" = lib.concatMapStrings
-      (machine: ''
-        ${reverseLabel machine} PTR ${machine.name}.antibuilding.dn42.
-      '')
-      machines;
-    "${reverse4}.in-addr.arpa" = lib.concatMapStrings
-      (machine: ''
-        ${toString (machine.address + 128)} PTR ${machine.name}.antibuilding.dn42.
-      '')
-      machines;
-  };
 in
 {
   config.modules.dns.zones = lib.mkMerge [
     # Every zone gets the records all our zones share.
     (lib.genAttrs managedZones (zone: zoneContent zone))
-    reverseRecords
+
+    # PTR records for the mesh's addresses.
+    {
+      "${reverse6}.ip6.arpa" = lib.concatMapStrings
+        (machine: ''
+          ${reverseLabel machine} PTR ${machine.name}.antibuilding.dn42.
+        '')
+        machines;
+      "${reverse4}.in-addr.arpa" = lib.concatMapStrings
+        (machine: ''
+          ${toString (machine.address + 128)} PTR ${machine.name}.antibuilding.dn42.
+        '')
+        machines;
+    }
 
     {
       ${config.modules.dns.mainDomain} = lib.mkMerge [
