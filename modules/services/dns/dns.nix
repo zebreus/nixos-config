@@ -2,7 +2,7 @@
 # zone shares, the fleet's own records, and the zones maintained by hand.
 { lib, config, ... }:
 let
-  inherit (import ./helper.nix { inherit lib; }) quoteTxtEntry zoneContent;
+  inherit (import ./helper.nix { inherit lib; }) quoteTxtEntry;
   inherit (config.meta) ipv4Prefix ipv6Prefix;
 
   # Our nameservers, by their public names and addresses, or in dn42 by their
@@ -22,6 +22,33 @@ let
         inherit (machine.dns) primary;
       })
     (builtins.attrNames config.meta.services.dns.hosts);
+
+  # The records every zone we are authoritative for shares: the prologue, the
+  # nameservers, and their names inside the zone. dn42 zones, including their
+  # reverse zones, are served by the dn42 nameservers.
+  zoneContent = zone:
+    let ns = nameservers (lib.hasSuffix ".dn42" zone || lib.hasSuffix ".arpa" zone);
+    in
+    lib.mkMerge ([
+      (lib.mkBefore ''
+        $TTL 60
+        $ORIGIN ${zone}.
+        @ SOA ${(lib.findSingle (nameserver: nameserver.primary) null null ns).name}. lennart.zebre.us. 0 14400 3600 604800 300
+      '')
+      ''
+        ; TXT for keyoxide
+        @ IN TXT ${quoteTxtEntry "openpgp4fpr:2D53CFEA1AB4017BB327AFE310A46CC3152D49C5"}
+      ''
+    ]
+    ++
+    (lib.map (nameserver: "@ NS ${nameserver.name}.") ns)
+    ++
+    (lib.concatMap
+      (nameserver:
+        (lib.optional (nameserver.ip4 != null) "${lib.removeSuffix ".${zone}" nameserver.name} A ${nameserver.ip4}")
+          ++
+          (lib.optional (nameserver.ip6 != null) "${lib.removeSuffix ".${zone}" nameserver.name} AAAA ${nameserver.ip6}"))
+      (lib.filter (nameserver: lib.hasSuffix ".${zone}" nameserver.name) ns)));
 
   # The public zones we are authoritative for.
   managedZones = [
@@ -111,10 +138,8 @@ let
 in
 {
   config.modules.dns.zones = lib.mkMerge [
-    # Every public zone gets the records all our zones share.
-    (lib.genAttrs managedZones (zone: zoneContent zone (nameservers false)))
-    # So do the dn42 zones, with the nameservers under their dn42 names.
-    (lib.genAttrs dn42Zones (zone: zoneContent zone (nameservers true)))
+    # Every zone gets the records all our zones share.
+    (lib.genAttrs (managedZones ++ dn42Zones) (zone: zoneContent zone))
     reverseRecords
 
     {
