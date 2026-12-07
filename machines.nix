@@ -33,6 +33,12 @@ in
       address = 5;
       wireguardPublicKey = publicKeys.janek-proxmox_wireguard;
     };
+    # Janeks backup server
+    janek-backup = {
+      name = "janek-backup";
+      address = 6;
+      wireguardPublicKey = publicKeys.janek-backup_wireguard;
+    };
     sempriaq = {
       name = "sempriaq";
       address = 7;
