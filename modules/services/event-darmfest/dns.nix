@@ -1,6 +1,6 @@
 { lib, config, ... }:
 let
-  inherit (import ../dns/helper.nix { inherit lib; }) quoteTxtEntry;
+  inherit (import ../../helpers/dns.nix { inherit lib; }) quoteTxtEntry;
 
   staticRecord = subdomain: { staticIp4, staticIp6, ... }: (
     (if staticIp4 == null then "" else ''

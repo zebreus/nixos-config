@@ -2,7 +2,7 @@
 # zone shares, the fleet's own records, and the zones maintained by hand.
 { lib, config, ... }:
 let
-  inherit (import ./helper.nix { inherit lib; }) quoteTxtEntry;
+  inherit (import ../../helpers/dns.nix { inherit lib; }) quoteTxtEntry;
   inherit (config.meta) ipv4Prefix ipv6Prefix;
 
   # Our nameservers, by their public names and addresses, or in dn42 by their

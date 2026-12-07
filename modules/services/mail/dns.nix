@@ -1,7 +1,7 @@
 { lib, config, ... }:
 let
   publicKeys = import ../../../secrets/public-keys.nix;
-  inherit (import ../dns/helper.nix { inherit lib; }) quoteTxtEntry;
+  inherit (import ../../helpers/dns.nix { inherit lib; }) quoteTxtEntry;
 
 
   machinesThatCanReceiveMail = config.meta.managedMachines;
