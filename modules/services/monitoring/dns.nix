@@ -4,7 +4,7 @@ let
   grafanaServer = config.meta.machines.${config.meta.services.monitoring.host};
 in
 {
-  config.modules.dns.zones.${config.modules.dns.mainDomain} = ''
+  config.modules.dns.zones.${config.meta.infraDomain} = ''
     ; Entries for grafana and its looking glass
     grafana IN A ${grafanaServer.staticIp4}
     grafana IN AAAA ${grafanaServer.staticIp6}

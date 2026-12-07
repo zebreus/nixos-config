@@ -3,7 +3,7 @@ let
   thisMachine = config.meta.self;
   exporters = config.services.prometheus.exporters;
   machines = config.meta.managedMachines;
-  domain = "grafana.${config.meta.domain}";
+  domain = "grafana.${config.meta.infraDomain}";
 
   # One target per machine, labelled with the machine's name.
   mkJob = job_name: port: machines: {

@@ -3,7 +3,7 @@
 #   * meta.machines.<host> — a machine's record: its topology / per-machine knobs.
 #     Each meta service (modules/services/<svc>/meta.nix, built by
 #     ./meta-service.nix) adds its read-only *projection* onto every machine.
-#   * meta.self, meta.domain, … — fleet-wide values and derived views.
+#   * meta.self, meta.infraDomain, … — fleet-wide values and derived views.
 { lib, config, ... }:
 with lib;
 let
@@ -100,9 +100,10 @@ let
     };
 
     # Derived addressing: a machine's place on the antibuilding mesh and its
-    # canonical names, all computed once from .address / .name and the fleet-wide
-    # meta.ipv6Prefix / meta.domain. Consumers read these instead of re-spelling
-    # the prefix arithmetic and the domain on every call site.
+    # canonical names, all computed once from .address / .name and the
+    # fleet-wide meta.ipv6Prefix / meta.infraDomain. Consumers read these
+    # instead of re-spelling the prefix arithmetic and the domain on every call
+    # site.
     antibuildingIp6 = mkOption {
       type = types.str;
       readOnly = true;
@@ -120,15 +121,15 @@ let
     fqdn = mkOption {
       type = types.str;
       readOnly = true;
-      default = "${self.config.name}.${config.meta.domain}";
-      defaultText = literalExpression ''"''${name}.''${meta.domain}"'';
+      default = "${self.config.name}.${config.meta.infraDomain}";
+      defaultText = literalExpression ''"''${name}.''${meta.infraDomain}"'';
       description = "This machine's fully-qualified name on the fleet domain.";
     };
     outsideFqdn = mkOption {
       type = types.str;
       readOnly = true;
-      default = "${self.config.name}.outside.${config.meta.domain}";
-      defaultText = literalExpression ''"''${name}.outside.''${meta.domain}"'';
+      default = "${self.config.name}.outside.${config.meta.infraDomain}";
+      defaultText = literalExpression ''"''${name}.outside.''${meta.infraDomain}"'';
       description = "This machine's externally-reachable name (resolves to its static IPs).";
     };
   };
@@ -158,10 +159,17 @@ in
 
     # The fleet domain. Defined here once; every <host>.fqdn / outsideFqdn
     # and the DNS / mail / networking.domain wiring derive from it.
-    domain = mkOption {
+    infraDomain = mkOption {
       type = types.str;
       default = "antibuild.ing";
       description = "The domain the antibuilding fleet lives under.";
+    };
+
+    # Its counterpart in dn42, the domain of the mesh's names there.
+    infraDomainDn42 = mkOption {
+      type = types.str;
+      default = "antibuilding.dn42";
+      description = "The domain the antibuilding fleet lives under in dn42: its machines' names at their mesh addresses, and the names of its nameservers.";
     };
 
     # The fleet's mesh IPv6 prefix. Defined here once; every <host>.antibuildingIp6
@@ -197,5 +205,5 @@ in
     };
   };
 
-  config.networking.domain = config.meta.domain;
+  config.networking.domain = config.meta.infraDomain;
 }

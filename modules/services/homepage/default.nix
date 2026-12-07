@@ -1,6 +1,6 @@
 # The homepage of the antibuilding: one static page, whose directory of rooms
-# lists the machines of the mesh. It is at the main domain and, in dn42, at
-# antibuilding.dn42, without TLS, as no public CA signs dn42 names.
+# lists the machines of the mesh. It is at both infra domains, in dn42 without
+# TLS, as no public CA signs dn42 names.
 { config, lib, pkgs, ... }:
 let
   rooms = lib.concatMapStrings
@@ -19,11 +19,11 @@ in
   config = lib.mkIf config.meta.self.homepage.enable {
     services.nginx = {
       enable = true;
-      virtualHosts.${config.meta.domain} = site // {
+      virtualHosts.${config.meta.infraDomain} = site // {
         enableACME = true;
         forceSSL = true;
       };
-      virtualHosts."antibuilding.dn42" = site;
+      virtualHosts.${config.meta.infraDomainDn42} = site;
     };
   };
 }

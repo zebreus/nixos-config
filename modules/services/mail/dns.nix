@@ -13,7 +13,7 @@ in
 {
   config.modules.dns.zones = {
     # Used for infrastructure and internal names
-    ${config.meta.domain} = ''
+    ${config.meta.infraDomain} = ''
       ; Records for mail
       @ IN TXT ${quoteTxtEntry "v=spf1 a:mail.zebre.us -all"}
       mail IN TXT ${quoteTxtEntry "v=spf1 a:mail.zebre.us -all"}

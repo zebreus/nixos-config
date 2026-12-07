@@ -29,7 +29,7 @@ let
     ; ${primaryBaseDomain} is a zone of its own, delegated to our nameservers
   '' + lib.concatMapStrings
     (name: ''
-      ${year} IN NS ${config.meta.machines.${name}.dns.name}.${config.modules.dns.mainDomain}.
+      ${year} IN NS ${config.meta.machines.${name}.dns.name}.${config.meta.infraDomain}.
     '')
     (builtins.attrNames config.meta.services.dns.hosts) + ''
     ; The DS of the zone's key-signing key, as knot made it on the primary

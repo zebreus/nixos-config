@@ -1,12 +1,12 @@
-# The names the tunnel peers connect to, <peering>.dn42 in our main domain,
-# which point at the router. The mesh's own names in dn42 are in ../vpn/dn42.nix.
+# The names the tunnel peers connect to, <peering>.dn42 in the infra domain,
+# which point at the router. The mesh's own names in dn42 are in ../dns.
 { lib, config, ... }:
 let
   inherit (config.meta.services.dn42) host;
   peerings = lib.filterAttrs (_: peering: peering.enable && !(peering ? neighbors)) (import ./peerings.nix);
 in
 {
-  config.modules.dns.zones.${config.modules.dns.mainDomain} = lib.mkIf (host != null) (''
+  config.modules.dns.zones.${config.meta.infraDomain} = lib.mkIf (host != null) (''
     ; Records for dn42 peerings
   '' + lib.concatMapStrings
     (name: ''

@@ -5,30 +5,28 @@ let
   mailFqdn = "mail.${baseDomain}";
   certDirectory = config.security.acme.certs.${mailFqdn}.directory;
 
-  machineDomain = machine: "${machine.name}.${config.meta.domain}";
-
   # The mail domains, each with the secret of its DKIM key. Every domain needs
   # one: for a domain without, SNM silently signs with a new key that isn't in
   # DNS.
-  dkimKeys = lib.genAttrs [ baseDomain config.meta.domain "darmfest.de" ]
+  dkimKeys = lib.genAttrs [ baseDomain config.meta.infraDomain "darmfest.de" ]
     (domain: "${builtins.replaceStrings [ "." "-" ] [ "_" "_" ] domain}_dkim_rsa")
-  // lib.listToAttrs (map (machine: lib.nameValuePair (machineDomain machine) "${machine.name}_dkim_rsa") config.meta.managedMachines);
+  // lib.listToAttrs (map (machine: lib.nameValuePair machine.fqdn "${machine.name}_dkim_rsa") config.meta.managedMachines);
 
   # The accounts, each with the secret of its password hash.
   accounts = {
     "lennart@${baseDomain}" = {
       passwordHash = "lennart_mail_passwordhash";
-      aliases = [ "postmaster@${baseDomain}" "dmarc-reports@${baseDomain}" "abuse@${baseDomain}" "@${baseDomain}" "@${config.meta.domain}" ];
+      aliases = [ "postmaster@${baseDomain}" "dmarc-reports@${baseDomain}" "abuse@${baseDomain}" "@${baseDomain}" "@${config.meta.infraDomain}" ];
     };
     "himmel@darmfest.de" = {
       passwordHash = "himmel_mail_passwordhash";
       aliases = [ "@darmfest.de" ];
     };
   } // lib.listToAttrs (map
-    (machine: lib.nameValuePair "root@${machineDomain machine}" {
+    (machine: lib.nameValuePair "root@${machine.fqdn}" {
       passwordHash = "${machine.name}_mail_passwordhash";
       # Allow sending and receiving from all users at the machine.
-      aliases = [ "@${machineDomain machine}" ];
+      aliases = [ "@${machine.fqdn}" ];
     })
     config.meta.managedMachines);
   passwordHashes = lib.mapAttrsToList (_: account: account.passwordHash) accounts;

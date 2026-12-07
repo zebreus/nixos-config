@@ -5,12 +5,12 @@ let
 in
 {
   config.modules.dns.zones = lib.mkIf (host != null) {
-    ${config.meta.domain} = ''
+    ${config.meta.infraDomain} = ''
       ; The homepage
       @ IN A ${server.staticIp4}
       @ IN AAAA ${server.staticIp6}
     '';
-    "antibuilding.dn42" = ''
+    ${config.meta.infraDomainDn42} = ''
       ; The homepage, at the mesh addresses
       @ IN A ${server.antibuildingIp4}
       @ IN AAAA ${server.antibuildingIp6}

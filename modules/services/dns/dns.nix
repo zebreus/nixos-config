@@ -3,7 +3,7 @@
 { lib, config, ... }:
 let
   inherit (import ../../helpers/dns.nix { inherit lib; }) quoteTxtEntry;
-  inherit (config.meta) ipv4Prefix ipv6Prefix;
+  inherit (config.meta) ipv4Prefix ipv6Prefix infraDomain infraDomainDn42;
 
   # Our nameservers, by their public names and addresses, or in dn42 by their
   # dn42 names and mesh addresses.
@@ -11,12 +11,12 @@ let
     (name:
       let machine = config.meta.machines.${name}; in
       if dn42 then {
-        name = "${machine.dns.name}.antibuilding.dn42";
+        name = "${machine.dns.name}.${infraDomainDn42}";
         ip4 = machine.antibuildingIp4;
         ip6 = machine.antibuildingIp6;
         inherit (machine.dns) primary;
       } else {
-        name = "${machine.dns.name}.${config.modules.dns.mainDomain}";
+        name = "${machine.dns.name}.${infraDomain}";
         ip4 = machine.staticIp4;
         ip6 = machine.staticIp6;
         inherit (machine.dns) primary;
@@ -58,7 +58,7 @@ let
 
   # The zones we are authoritative for.
   managedZones = [
-    config.meta.domain
+    infraDomain
     # Used for my external stuff. Matrix, mail, etc.
     "zebre.us"
     # I use this domains for hosting random stuff with github pages
@@ -90,7 +90,7 @@ let
     # Parody of suckless.org (see services/suckmore-org/dns.nix)
     "suckmore.org"
     # The mesh in dn42: its names and the reverse zones of its ranges
-    "antibuilding.dn42"
+    infraDomainDn42
     "zebreus.dn42"
     "${reverse6}.ip6.arpa"
     "${reverse4}.in-addr.arpa"
@@ -132,14 +132,14 @@ in
 
     # The records of those zones, by zone.
     {
-      ${config.modules.dns.mainDomain} = lib.mkMerge [
+      ${infraDomain} = lib.mkMerge [
         ''
           ; Public and internal entry for each machine
         ''
         outsideRecords
         insideRecords
       ];
-      "antibuilding.dn42" = lib.mkMerge [
+      ${infraDomainDn42} = lib.mkMerge [
         ''
           ; Every machine, at its mesh addresses
         ''
@@ -148,12 +148,12 @@ in
 
       "${reverse6}.ip6.arpa" = lib.concatMapStrings
         (machine: ''
-          ${reverseLabel machine} PTR ${machine.name}.antibuilding.dn42.
+          ${reverseLabel machine} PTR ${machine.name}.${infraDomainDn42}.
         '')
         machines;
       "${reverse4}.in-addr.arpa" = lib.concatMapStrings
         (machine: ''
-          ${toString (machine.address + 128)} PTR ${machine.name}.antibuilding.dn42.
+          ${toString (machine.address + 128)} PTR ${machine.name}.${infraDomainDn42}.
         '')
         machines;
 

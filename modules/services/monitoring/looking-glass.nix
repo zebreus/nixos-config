@@ -5,7 +5,7 @@
 { config, lib, ... }:
 let
   inherit (config.meta) ipv4Prefix ipv6Prefix;
-  domain = "lg.${config.meta.domain}";
+  domain = "lg.${config.meta.infraDomain}";
   # Grafana shares the dashboard at /public-dashboards/<token>. It takes any
   # UUID as the token, and it's no secret: anyone may look.
   token = "568832b671cc421f840b0bf41dd408f1";
