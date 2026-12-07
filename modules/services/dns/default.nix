@@ -51,7 +51,13 @@ in
       # Transfers and notifies between the servers, over the mesh first.
       outgoingTcpPorts = [{ port = 53; internal = true; }];
       outgoingUdpPorts = [{ port = 53; internal = true; }];
-      persist = [{ path = "/var/lib/knot"; }];
+      persist = [{
+        path = "/var/lib/knot";
+        # The DNSSEC keys, which only the primary has. knot rebuilds the rest
+        # from the zones.
+        backup = thisServer.dns.primary;
+        backupPaths = [ "/var/lib/knot/keys" ];
+      }];
       credentials.knot_transport_key = config.age.secrets.knot_transport_key.path;
       config.systemd.services.knot.serviceConfig.LoadCredential = [ "knot_transport_key" ];
       config.services.knot = {
