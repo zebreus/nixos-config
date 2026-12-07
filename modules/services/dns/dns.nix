@@ -130,8 +130,22 @@ in
     # Every zone gets the records all our zones share.
     (lib.genAttrs managedZones (zone: zoneContent zone))
 
-    # PTR records for the mesh's addresses.
+    # The records of those zones, by zone.
     {
+      ${config.modules.dns.mainDomain} = lib.mkMerge [
+        ''
+          ; Public and internal entry for each machine
+        ''
+        outsideRecords
+        insideRecords
+      ];
+      "antibuilding.dn42" = lib.mkMerge [
+        ''
+          ; Every machine, at its mesh addresses
+        ''
+        insideRecords
+      ];
+
       "${reverse6}.ip6.arpa" = lib.concatMapStrings
         (machine: ''
           ${reverseLabel machine} PTR ${machine.name}.antibuilding.dn42.
@@ -142,28 +156,7 @@ in
           ${toString (machine.address + 128)} PTR ${machine.name}.antibuilding.dn42.
         '')
         machines;
-    }
 
-    {
-      ${config.modules.dns.mainDomain} = lib.mkMerge [
-        ''
-          ; Public and internal entry for each machine
-        ''
-        outsideRecords
-        insideRecords
-      ];
-    }
-
-    {
-      "antibuilding.dn42" = lib.mkMerge [
-        ''
-          ; Every machine, at its mesh addresses
-        ''
-        insideRecords
-      ];
-    }
-
-    {
       # I use this domains for hosting random stuff with github pages
       "wirs.ing" = ''
         ; various github pages
