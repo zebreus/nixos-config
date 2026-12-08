@@ -89,8 +89,9 @@
     ];
   };
   lgcl = {
-    # lgcl doesn't negotiate extended next hop, and its tunnel has no IPv4
-    # address, so no IPv4 route can cross it. Disabled until that changes.
+    # lgcl doesn't negotiate extended next hop, so its IPv4 routes come with
+    # IPv4 next hops. The container's bird can't reach those on its eth0 and
+    # drops the routes. Disabled until that changes.
     enable = false;
     peerLinkLocal = "fe80::4d:6172:6379";
     ownLinkLocal = "fe80::1234:9320";

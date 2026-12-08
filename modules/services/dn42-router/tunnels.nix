@@ -64,7 +64,10 @@ in
       };
       networks.${networkName} = {
         matchConfig.Name = networkName;
-        address = [ "${peering.ownLinkLocal}/64" ];
+        # Our dn42 IPv4 address too, for peers that have IPv4 in the tunnel.
+        # BGP stays on the link-local addresses and carries the IPv4 routes
+        # with IPv6 next hops (extended next hop).
+        address = [ "${peering.ownLinkLocal}/64" "${config.meta.self.antibuildingIp4}/32" ];
         # The peer chooses its link-local address, so it may be outside our /64.
         routes = [{ Destination = "${peering.peerLinkLocal}/128"; }];
         networkConfig = {

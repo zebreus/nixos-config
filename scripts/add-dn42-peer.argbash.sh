@@ -103,6 +103,7 @@ fi
 MY_WIREGUARD_PORT="$(shuf -i 1-30000 -n 1)"
 MY_WIREGUARD_HOST="${PEERING_NAME}.dn42.antibuild.ing"
 MY_LINK_LOCAL="fe80::1234:9320"
+MY_IP4="172.20.179.130"
 MY_AS="4242421403"
 
 echo "What is their wireguard host:port? (Leave empty if they dont have a static address)"
@@ -148,8 +149,9 @@ fi
 if [ "$THEIR_WIREGUARD_ENDPOINT" != "" ]; then
     echo "You have provided me with the endpoint \`${THEIR_WIREGUARD_ENDPOINT}\`"
 fi
-echo "Inside the tunnel, my link local address is \`${MY_LINK_LOCAL}\`\n"
-echo "Your link-local in the tunnel is \`${THEIR_LINK_LOCAL}\`\n"
+echo "Inside the tunnel, my link local address is \`${MY_LINK_LOCAL}\`, and my IPv4 address is \`${MY_IP4}\`"
+echo "Your link-local in the tunnel is \`${THEIR_LINK_LOCAL}\`"
+echo "We use one BGP session between the link-local addresses, for IPv4 and IPv6 (multiprotocol, with extended next hop)"
 if [ "$THEIR_LINK_LOCAL" = "fe80::8943:2034:2342" ]; then
     echo "!! If you want to use a different link-local address, please let me know !!"
 fi
