@@ -54,7 +54,9 @@
     presharedKey = true;
   };
   pogopeering = {
-    enable = true;
+    # Until they deploy github.com/pilz0/nixos-config/pull/9. Their endpoint is
+    # our dn42 address, so their tunnel breaks once BGP routes it into itself.
+    enable = false;
     peerLinkLocal = "fe80::1312";
     ownLinkLocal = "fe80::acab";
     asNumber = "4242420663";
