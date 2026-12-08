@@ -369,6 +369,12 @@ in
             source address 127.0.0.2;
             graceful restart on;
             long lived graceful restart on;
+            # The container's bird restarts whenever its config changes, and
+            # until this session is back, the kernel has no dn42 routes. bird
+            # would wait minutes (60 s after the shutdown, 120 s per refused
+            # connect) for a peer that is back in seconds.
+            connect retry time 5;
+            error wait time 5, 30;
 
             ipv4 {
                 import filter container_routes;
