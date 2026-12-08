@@ -2,6 +2,7 @@
 {
   imports = [
     ./babel.nix
+    ./firewall.nix
     ./wireguard.nix
   ];
 

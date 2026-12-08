@@ -28,12 +28,7 @@ in
     ];
 
     networking = {
-      firewall = {
-        allowedUDPPorts = map (network: network.thisPort) networks;
-        interfaces = lib.genAttrs (map (network: network.name) networks) (_: {
-          allowedTCPPorts = [ 22 ];
-        });
-      };
+      firewall.allowedUDPPorts = map (network: network.thisPort) networks;
 
       # The machines' names, so they resolve without DNS, like the WireGuard
       # endpoints at boot.

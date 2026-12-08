@@ -90,8 +90,6 @@ in
   ];
 
   config = lib.mkIf thisMachine.dn42Router.enable {
-    # TODO: Add proper IP filtering https://dn42.eu/howto/networksettings#other-non-trivial-pitfalls
-
     # The BGP speaker: bird in an isolated container (../../helpers/isocon). It
     # peers with the networks of ./peerings.nix over pasta, which carries the
     # sessions through the tunnels and the exchange, and hands its routes to the
