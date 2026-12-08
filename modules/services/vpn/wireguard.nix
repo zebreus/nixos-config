@@ -128,6 +128,11 @@ in
             networkConfig = {
               IPv4Forwarding = true;
               IPv6Forwarding = true;
+              # babel may route the way back through another tunnel. The tunnel
+              # carries IPv4 without an IPv4 address, so even the kernel's loose
+              # reverse path filter would drop such packets. The firewall's
+              # loose check covers it instead.
+              IPv4ReversePathFilter = "no";
             };
           };
         };

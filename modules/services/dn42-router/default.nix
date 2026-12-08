@@ -91,7 +91,6 @@ in
 
   config = lib.mkIf thisMachine.dn42Router.enable {
     # TODO: Add proper IP filtering https://dn42.eu/howto/networksettings#other-non-trivial-pitfalls
-    boot.kernel.sysctl = lib.mkMerge (map (machine: { "net.ipv4.conf.${machine.vpn.interface}.rp_filter" = 0; }) config.meta.self.vpn.peers);
 
     # The BGP speaker: bird in an isolated container (../../helpers/isocon). It
     # peers with the networks of ./peerings.nix over pasta, which carries the

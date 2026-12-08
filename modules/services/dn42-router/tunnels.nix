@@ -70,6 +70,11 @@ in
         networkConfig = {
           IPv4Forwarding = true;
           IPv6Forwarding = true;
+          # dn42's routes are often asymmetric. The tunnel carries IPv4 without
+          # an IPv4 address, so even the kernel's loose reverse path filter
+          # drops IPv4 that comes in here while the route back goes through
+          # another tunnel. The firewall's loose check covers it instead.
+          IPv4ReversePathFilter = "no";
         };
       };
     });
