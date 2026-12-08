@@ -146,10 +146,11 @@ in
 
               router id ${address4};
 
-              # After a restart, bird waits this long at most for the peers
-              # that come back to send all their routes, before it sends its
-              # own. Until then, everyone keeps ours from before the restart.
-              graceful restart wait 30;
+              # After a restart, bird waits this long at most for the peers to
+              # come back and send all their routes, before it sends its own.
+              # Until then, everyone keeps ours from before the restart. Peers
+              # running bird reconnect only after their error wait of 60 s.
+              graceful restart wait 90;
 
               ipv4 table bgp4;
               ipv6 table bgp6;

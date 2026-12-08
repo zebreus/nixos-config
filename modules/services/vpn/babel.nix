@@ -47,8 +47,13 @@ in
         # session brings in all of dn42 at once (about 2900 routes in 2026), the
         # kernel's default buffer overflows, and the routes are only complete
         # after the next scan. 32 MiB fit several times that many messages.
+        #
+        # BIRD 3 (up to at least 3.4) skips a new or changed route if its ID
+        # was in the kernel at the last scan. Route IDs are reused as soon as
+        # routes go away, so most changes only reach the kernel with the next
+        # scan. A scan of the full dn42 table takes a few milliseconds.
         protocol kernel {
-            scan time 20;
+            scan time 2;
             netlink rx buffer 33554432;
             ipv6 {
                 import none;
@@ -60,7 +65,7 @@ in
             };
         };
         protocol kernel {
-            scan time 20;
+            scan time 2;
             netlink rx buffer 33554432;
             ipv4 {
                 import none;
