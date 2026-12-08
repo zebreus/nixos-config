@@ -65,10 +65,8 @@ in
       networks.${networkName} = {
         matchConfig.Name = networkName;
         address = [ "${peering.ownLinkLocal}/64" ];
-        routes = [{
-          Destination = "${peering.peerLinkLocal}/128";
-          Scope = "link";
-        }];
+        # The peer chooses its link-local address, so it may be outside our /64.
+        routes = [{ Destination = "${peering.peerLinkLocal}/128"; }];
         networkConfig = {
           IPv4Forwarding = true;
           IPv6Forwarding = true;

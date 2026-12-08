@@ -11,7 +11,6 @@ let
       inherit otherMachine;
       thisPort = 51820 + otherMachine.address;
       thisAddress = "fe80::${toString otherMachine.address}:${toString thisMachine.address}";
-      otherAddress = "fe80::${toString thisMachine.address}:${toString otherMachine.address}";
       connectTo = if otherMachine.isServer then "${otherMachine.outsideFqdn}:${toString (51820 + thisMachine.address)}" else null;
     })
     config.meta.self.vpn.peers;
@@ -124,11 +123,8 @@ in
           };
           networks.${network.name} = {
             matchConfig.Name = "${network.name}";
+            # The other end, fe80::<this>:<other>, is in the /64 as well.
             address = [ "${network.thisAddress}/64" ];
-            routes = [{
-              Destination = "${network.otherAddress}/128";
-              Scope = "link";
-            }];
             networkConfig = {
               IPv4Forwarding = true;
               IPv6Forwarding = true;
