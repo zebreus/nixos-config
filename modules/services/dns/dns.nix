@@ -89,7 +89,7 @@ let
     "gulasch.site"
     # Parody of suckless.org (see services/suckmore-org/dns.nix)
     "suckmore.org"
-    # Nothing on it yet
+    # Externally managed, on a VPS outside the fleet
     "slopfarm.de"
     # The mesh in dn42: its names and the reverse zones of its ranges
     infraDomainDn42
@@ -203,6 +203,15 @@ in
 
         ; google site verification
         @ IN TXT ${quoteTxtEntry "google-site-verification=N11GiQq5grX82UY2Ik0dn4AQ7NpFd4dl_Sg2G2BYrvU"}
+      '';
+
+      # Externally managed, on a VPS outside the fleet
+      "slopfarm.de" = ''
+        ; The VPS, and everything below it
+        @ IN A 45.13.237.176
+        @ IN AAAA 2a0e:97c0:711:11b::1
+        * IN A 45.13.237.176
+        * IN AAAA 2a0e:97c0:711:11b::1
       '';
     }
   ];

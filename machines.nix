@@ -94,7 +94,7 @@ in
 
     monitoring.host = "kashenblade";
     homepage.host = "kashenblade";
-    nowhere.host = "blanderdash";
+    # nowhere stays off: the host its bridge connects to, nowhere.wirs.ing, is gone.
 
     ollama.hosts = [ "prandtl" ];
 
