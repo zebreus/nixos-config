@@ -61,6 +61,9 @@ in
         config.networkConfig = {
           IPv4Forwarding = true;
           IPv6Forwarding = true;
+          # The routes are bird's. networkd would remove them from a link
+          # whenever it reconfigures it, until bird's next kernel scan.
+          ManageForeignRoutes = false;
         };
 
         netdevs = {
