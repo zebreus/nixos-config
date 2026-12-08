@@ -80,7 +80,19 @@ in
         };
       };
 
-
+      # nixpkgs restarts networkd when a .netdev file changes, because before
+      # systemd 257 a reload didn't apply changed .netdev files. On start,
+      # networkd replaces the peers of every WireGuard interface, which drops
+      # all tunnels and the endpoints learned from peers without a static IP.
+      # A reload only reapplies the .netdev files that changed.
+      # TODO: Remove this once nixpkgs reloads for .netdev changes too (the rule
+      # is from https://github.com/NixOS/nixpkgs/pull/249643), or if a reload
+      # turns out not to apply some .netdev change.
+      services.systemd-networkd = {
+        restartTriggers = lib.mkForce [ config.environment.etc."systemd/networkd.conf".source ];
+        reloadTriggers = map (name: config.environment.etc.${name}.source)
+          (lib.filter (lib.hasSuffix ".netdev") (lib.attrNames config.environment.etc));
+      };
     }]
     ++
     (builtins.map
