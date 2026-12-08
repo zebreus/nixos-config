@@ -220,6 +220,12 @@ resource "inwx_dnssec_key" "rudelb_link" {
   algorithm  = 13
 }
 
+resource "inwx_dnssec_key" "slopfarm_de" {
+  domain     = "slopfarm.de"
+  public_key = "taW9FjRpdjo8u+BRrmYJdXP0/VV2hsbfxG9ZT/CwtK3p0MmIMXdWA21L99ZEvbO9AbST6non3DaeC2Tpp4OtUA=="
+  algorithm  = 13
+}
+
 resource "inwx_dnssec_key" "suckmore_org" {
   domain     = "suckmore.org"
   public_key = "MhJBQLRQPvY1ll7fvbb5G/GT81q2qMsd/vXI+tJMbNKTpMxJclsIWe56DC3QSnYdXNfk77tXyNZxYrbu8SAFOQ=="
