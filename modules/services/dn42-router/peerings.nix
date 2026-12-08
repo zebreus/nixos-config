@@ -54,11 +54,12 @@
     presharedKey = true;
   };
   pogopeering = {
-    enable = false;
+    enable = true;
     peerLinkLocal = "fe80::1312";
     ownLinkLocal = "fe80::acab";
     asNumber = "4242420663";
-    publicWireguardEndpoint = "de01.dn42.lare.cc:21403";
+    # pilz0 (github.com/pilz0/nixos-config). Their side has no fixed port, so
+    # they connect to us, at pogopeering.dn42.antibuild.ing:1.
     publicWireguardKey = "NxHkdwZPVL+3HdrHTFOslUpUckTf0dzEG9qpZ0FTBnA=";
     publicWireguardPort = "1";
   };
