@@ -71,6 +71,7 @@ let
               local as OWNAS;
               neighbor ${neighbor} as ${peering.asNumber};
               multihop;
+              graceful restart on;
               source address ${if v6 then address6 else address4};
 
               ipv${family} {
@@ -144,6 +145,11 @@ in
               define OWNNETSETv6 = [ ${ipv6Prefix}::/48 ];
 
               router id ${address4};
+
+              # After a restart, bird waits this long at most for the peers
+              # that come back to send all their routes, before it sends its
+              # own. Until then, everyone keeps ours from before the restart.
+              graceful restart wait 30;
 
               ipv4 table bgp4;
               ipv6 table bgp6;
@@ -280,6 +286,12 @@ in
             services.bird.serviceConfig = {
               CapabilityBoundingSet = lib.mkForce [ "CAP_NET_BIND_SERVICE" ];
               AmbientCapabilities = lib.mkForce [ "CAP_NET_BIND_SERVICE" ];
+              # The container restarts whenever its config changes. bird
+              # restarts gracefully (BGP graceful restart), so the host and the
+              # peers keep its routes meanwhile. The forwarding is in the
+              # host's kernel, so it is preserved, as -R tells them.
+              ExecStart = lib.mkForce "${config.services.bird.package}/bin/bird -R -c /etc/bird/bird.conf";
+              ExecStop = lib.mkForce "${config.services.bird.package}/bin/birdc graceful restart";
             };
             # The ROA tables come from the registry before bird starts and then
             # every ten minutes. If the downloads fail, bird keeps the last
@@ -369,10 +381,11 @@ in
             source address 127.0.0.2;
             graceful restart on;
             long lived graceful restart on;
-            # The container's bird restarts whenever its config changes, and
-            # until this session is back, the kernel has no dn42 routes. bird
-            # would wait minutes (60 s after the shutdown, 120 s per refused
-            # connect) for a peer that is back in seconds.
+            # The container restarts gracefully, and this session keeps its
+            # routes until it is back. bird would wait minutes to reconnect
+            # (60 s after an error, 120 s per refused connect) to a peer that
+            # is back in seconds.
+            connect delay time 1;
             connect retry time 5;
             error wait time 5, 30;
 
@@ -381,6 +394,10 @@ in
                 export none;
             };
             ipv6 {
+                # The session runs over IPv4, and bird wants a next hop address
+                # for IPv6 routes even if it sends none. This gives it the
+                # IPv4 one.
+                extended next hop on;
                 import filter container_routes;
                 export none;
             };
