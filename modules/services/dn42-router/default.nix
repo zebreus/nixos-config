@@ -129,7 +129,9 @@ in
               define OWNNETSET = [ ${ipv4Prefix}.128/27 ];
               define OWNNETSETv6 = [ ${ipv6Prefix}::/48 ];
 
-              router id ${address4};
+              # Our address in dn42, not the container's, which every isocon
+              # container has.
+              router id ${thisMachine.antibuildingIp4};
 
               ipv4 table bgp4;
               ipv6 table bgp6;
