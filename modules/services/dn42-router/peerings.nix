@@ -1,10 +1,11 @@
 # The dn42 peerings of the router (meta.services.dn42Router). Only the enabled ones
 # get BGP sessions. Peerings with neighbors are on the CCCB exchange
 # (./cccb.nix) and outside dn42: we only take their prefixes listed by origin
-# AS, and only give them our own network. The others get a tunnel and a
-# <name>.dn42 DNS name, with the preshared key in the secret <name>_psk_dn42
-# if presharedKey is set. The attribute names only use lowercase letters,
-# numbers and underscores, as they name interfaces and bird protocols.
+# AS, and only give them our own network. The others get a tunnel, with the
+# preshared key in the secret <name>_psk_dn42 if presharedKey is set, and a
+# <name>.dn42 DNS name, also while disabled. The attribute names only use
+# lowercase letters, numbers and underscores, as they name interfaces and bird
+# protocols.
 {
   echonet = {
     # Waiting for new peering data from the peer.
