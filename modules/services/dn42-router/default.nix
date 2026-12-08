@@ -14,6 +14,9 @@ let
   tunnels = lib.filterAttrs (_: peering: peering.enable && !(peering ? neighbors)) peerings;
   exchange = lib.filterAttrs (_: peering: peering.enable && peering ? neighbors) peerings;
 
+  # The container's ROA tables, which survive its restarts.
+  roaDir = "/var/lib/dn42-roa";
+
   # The networks on the exchange whose routes the rest of the mesh gets.
   meshOrigins = lib.concatMap (peering: lib.attrNames peering.prefixes) (lib.attrValues exchange);
 
@@ -99,12 +102,25 @@ in
       config = { config, ... }:
         let
           roa = pkgs.writeShellScriptBin "update-roa" ''
-            mkdir -p /etc/bird/
-            ${pkgs.curl}/bin/curl -sfSLR {-o,-z}/etc/bird/roa_dn42_v6.conf https://dn42.burble.com/roa/dn42_roa_bird2_6.conf
-            ${pkgs.curl}/bin/curl -sfSLR {-o,-z}/etc/bird/roa_dn42.conf https://dn42.burble.com/roa/dn42_roa_bird2_4.conf
-            # bird includes them, so it needs them even if a download failed.
-            : >> /etc/bird/roa_dn42_v6.conf
-            : >> /etc/bird/roa_dn42.conf
+            # A table from burble, or from Kioubit if that fails, if it is newer
+            # than ours. bird includes the file, so only a complete table
+            # replaces it.
+            fetch() {
+              file=${roaDir}/$1
+              for url in "$2" "$3"; do
+                rm -f "$file.new"
+                ${pkgs.curl}/bin/curl -sfSLR -z "$file" -o "$file.new" "$url" || continue
+                # Not modified, so curl wrote nothing.
+                [ -e "$file.new" ] || break
+                if grep -qs '^route ' "$file.new"; then mv "$file.new" "$file"; break; fi
+              done
+              rm -f "$file.new"
+            }
+            fetch roa_dn42.conf https://dn42.burble.com/roa/dn42_roa_bird2_4.conf 'https://kioubit-roa.dn42.dev/?type=v4'
+            fetch roa_dn42_v6.conf https://dn42.burble.com/roa/dn42_roa_bird2_6.conf 'https://kioubit-roa.dn42.dev/?type=v6'
+            # bird includes them, so it needs them before the first download.
+            : >> ${roaDir}/roa_dn42.conf
+            : >> ${roaDir}/roa_dn42_v6.conf
             # Not before bird runs, which reads them when it starts.
             if [ -S /run/bird/bird.ctl ]; then
               ${config.services.bird.package}/bin/birdc configure
@@ -117,8 +133,8 @@ in
             autoReload = true;
             preCheckConfig = lib.mkOrder 2 ''
               # Remove roa files for checking, because they are only available at runtime
-              sed -i 's|include "/etc/bird/roa_dn42.conf";||' bird.conf
-              sed -i 's|include "/etc/bird/roa_dn42_v6.conf";||' bird.conf
+              sed -i 's|include "${roaDir}/roa_dn42.conf";||' bird.conf
+              sed -i 's|include "${roaDir}/roa_dn42_v6.conf";||' bird.conf
             '';
             config = ''
               define OWNAS = 4242421403;
@@ -188,12 +204,12 @@ in
 
               protocol static {
                   roa4 { table dn42_roa; };
-                  include "/etc/bird/roa_dn42.conf";
+                  include "${roaDir}/roa_dn42.conf";
               };
 
               protocol static {
                   roa6 { table dn42_roa_v6; };
-                  include "/etc/bird/roa_dn42_v6.conf";
+                  include "${roaDir}/roa_dn42_v6.conf";
               };
 
               # Our own network goes to the peers.
@@ -266,8 +282,8 @@ in
               AmbientCapabilities = lib.mkForce [ "CAP_NET_BIND_SERVICE" ];
             };
             # The ROA tables come from the registry before bird starts and then
-            # every ten minutes. Nothing persists them, so every start
-            # downloads them again.
+            # every ten minutes. If the downloads fail, bird keeps the last
+            # ones, also across restarts.
             timers.dn42-roa = {
               description = "Trigger a ROA table update";
               timerConfig = {
@@ -295,6 +311,7 @@ in
       ];
       # The exchange's IPv6 LAN counts as public for pasta.
       outgoingTcpPorts = [{ port = 179; internal = true; } { port = 53; } { port = 443; }];
+      persist = [{ path = roaDir; }];
       maxMemory = 2;
     };
     monitoring.scrapePorts = [ 9325 ];
