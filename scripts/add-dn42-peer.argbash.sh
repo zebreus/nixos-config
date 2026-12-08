@@ -70,8 +70,6 @@ function generateConfig {
         # My public key: ${PUBLIC_KEY}
         # My endpoint: ${MY_WIREGUARD_HOST}:${MY_WIREGUARD_PORT}
         # My AS: ${MY_AS}
-        #
-        # !!! Make sure to restart the other sides wireguard AFTER we deployed our DNS config
       };
 END_HEREDOC
     )
@@ -162,5 +160,7 @@ else
     echo "Your AS is \`${THEIR_AS}\`"
 fi
 
-echo "You can debug out peering at https://lg.antibuild.ing/detail/kashenblade/${PEERING_NAME}"
+echo "You can watch our peering at https://lg.antibuild.ing"
+echo ""
+echo "Deploy the router before they start their tunnel: their WireGuard resolves ${MY_WIREGUARD_HOST} only when it starts."
 # ] <-- needed because of Argbash

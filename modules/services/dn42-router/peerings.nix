@@ -139,8 +139,6 @@
     # My public key: vZyOA4Kj+Si9OmakDnEKiS1kWYmjkkui4jdeI+iraSg=
     # My endpoint: stephanj.dn42.antibuild.ing:15133
     # My AS: 4242421403
-    #
-    # !!! Make sure to restart the other sides wireguard AFTER we deployed our DNS config
   };
   decade = {
     enable = true;
@@ -153,8 +151,6 @@
     # My public key: 7lS7x+2NVx7FQgdN6qpioF8nJn95mBkctv3Gg4h/lDA=
     # My endpoint: decade.dn42.antibuild.ing:5241
     # My AS: 4242421403
-    #
-    # !!! Make sure to restart the other sides wireguard AFTER we deployed our DNS config
   };
   zaphyra = {
     enable = true;
@@ -167,8 +163,6 @@
     # My public key: vambITMGGpA7kxCRGFlY1X36bevxXYELT/ORNgZ72ms=
     # My endpoint: zaphyra.dn42.antibuild.ing:15569
     # My AS: 4242421403
-    #
-    # !!! Make sure to restart the other sides wireguard AFTER we deployed our DNS config
   };
   # MARKER_PEERING_CONFIGURATIONS
   # example = {
