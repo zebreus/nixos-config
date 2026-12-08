@@ -43,8 +43,13 @@ in
         }
         protocol device {}
 
+        # bird hears about its own route changes on one netlink socket. When a
+        # session brings in all of dn42 at once (about 2900 routes in 2026), the
+        # kernel's default buffer overflows, and the routes are only complete
+        # after the next scan. 32 MiB fit several times that many messages.
         protocol kernel {
             scan time 20;
+            netlink rx buffer 33554432;
             ipv6 {
                 import none;
                 export filter {
@@ -56,6 +61,7 @@ in
         };
         protocol kernel {
             scan time 20;
+            netlink rx buffer 33554432;
             ipv4 {
                 import none;
                 export filter {
