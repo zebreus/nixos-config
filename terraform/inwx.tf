@@ -105,6 +105,25 @@ resource "inwx_domain" "rudelb_link" {
   }
 }
 
+resource "inwx_domain" "slopfarm_de" {
+  name = "slopfarm.de"
+  nameservers = [
+    "ns1.antibuild.ing",
+    "ns2.antibuild.ing",
+    "ns3.antibuild.ing",
+  ]
+
+  period        = "1Y"
+  renewal_mode  = "AUTORENEW"
+  transfer_lock = true
+
+  contacts {
+    registrant = inwx_domain_contact.lennart.id
+    tech       = inwx_domain_contact.lennart.id
+    billing    = inwx_domain_contact.lennart.id
+  }
+}
+
 resource "inwx_domain" "suckmore_org" {
   name = "suckmore.org"
   nameservers = [

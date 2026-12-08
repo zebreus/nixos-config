@@ -89,6 +89,8 @@ let
     "gulasch.site"
     # Parody of suckless.org (see services/suckmore-org/dns.nix)
     "suckmore.org"
+    # Nothing on it yet
+    "slopfarm.de"
     # The mesh in dn42: its names and the reverse zones of its ranges
     infraDomainDn42
     "zebreus.dn42"
