@@ -86,6 +86,9 @@ in
       primary = "blanderdash";
     };
 
+    # glouble's FritzBox doesn't forward its WireGuard ports.
+    vpn.behindNat = [ "glouble" ];
+
     # The unmanaged machines reach the mesh through kashenblade.
     vpnGateway.host = "kashenblade";
 

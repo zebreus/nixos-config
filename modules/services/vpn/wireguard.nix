@@ -11,7 +11,7 @@ let
       inherit otherMachine;
       thisPort = 51820 + otherMachine.address;
       thisAddress = "fe80::${toString otherMachine.address}:${toString thisMachine.address}";
-      connectTo = if otherMachine.isServer then "${otherMachine.outsideFqdn}:${toString (51820 + thisMachine.address)}" else null;
+      connectTo = if otherMachine.vpn.reachable then "${otherMachine.outsideFqdn}:${toString (51820 + thisMachine.address)}" else null;
     })
     config.meta.self.vpn.peers;
 in
