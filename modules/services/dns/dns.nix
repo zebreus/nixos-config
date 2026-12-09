@@ -91,6 +91,8 @@ let
     "suckmore.org"
     # Externally managed, on a VPS outside the fleet
     "slopfarm.de"
+    # ENUM for the Berlin landline +49 30 2000 7643
+    "3.4.6.7.0.0.0.2.0.3.9.4.e164.arpa"
     # The mesh in dn42: its names and the reverse zones of its ranges
     infraDomainDn42
     "zebreus.dn42"
