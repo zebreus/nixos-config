@@ -99,8 +99,8 @@ in
             interface "antibuilding*" {
                 type tunnel;
                 # A link counts as down once 5 of its last 16 hellos are
-                # missing (bird's default limit), so babel notices a lost
-                # machine after about 5 s, and a few lost packets on the long
+                # missing (bird's default limit). Traffic moves off a lost
+                # link after about 8 s, and a few lost packets on the long
                 # links don't take them down.
                 hello interval 1 s;
             };
