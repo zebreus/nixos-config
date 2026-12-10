@@ -124,26 +124,6 @@ resource "inwx_domain" "slopfarm_de" {
   }
 }
 
-# ENUM for the Berlin landline +49 30 2000 7643
-resource "inwx_domain" "enum_493020007643" {
-  name = "3.4.6.7.0.0.0.2.0.3.9.4.e164.arpa"
-  nameservers = [
-    "ns1.antibuild.ing",
-    "ns2.antibuild.ing",
-    "ns3.antibuild.ing",
-  ]
-
-  period        = "1Y"
-  renewal_mode  = "AUTORENEW"
-  transfer_lock = true
-
-  contacts {
-    registrant = inwx_domain_contact.lennart.id
-    tech       = inwx_domain_contact.lennart.id
-    billing    = inwx_domain_contact.lennart.id
-  }
-}
-
 resource "inwx_domain" "suckmore_org" {
   name = "suckmore.org"
   nameservers = [
