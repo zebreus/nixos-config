@@ -103,7 +103,6 @@ in
               netdevConfig = {
                 Kind = "wireguard";
                 Name = network.name;
-                MTUBytes = toString network.mtu;
               };
               wireguardConfig = {
                 PrivateKeyFile = config.age.secrets.wireguard_private_key.path;
@@ -124,6 +123,9 @@ in
           };
           networks.${network.name} = {
             matchConfig.Name = "${network.name}";
+            # Here and not in the .netdev, as networkd only applies the
+            # .netdev's MTU when it creates the interface.
+            linkConfig.MTUBytes = toString network.mtu;
             # The other end, fe80::<this>:<other>, is in the /64 as well.
             address = [ "${network.thisAddress}/64" ];
             networkConfig = {
