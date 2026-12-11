@@ -12,6 +12,9 @@ let
       thisPort = 51820 + otherMachine.address;
       thisAddress = "fe80::${toString otherMachine.address}:${toString thisMachine.address}";
       connectTo = if otherMachine.vpn.reachable then "${otherMachine.outsideFqdn}:${toString (51820 + thisMachine.address)}" else null;
+      # WireGuard adds up to 80 bytes to each packet. Bigger ones get split
+      # in two on their way, which made a tunnel 3-9 times slower.
+      mtu = lib.min thisMachine.vpn.uplinkMtu otherMachine.vpn.uplinkMtu - 80;
     })
     config.meta.self.vpn.peers;
 in
@@ -100,7 +103,7 @@ in
               netdevConfig = {
                 Kind = "wireguard";
                 Name = network.name;
-                MTUBytes = "1420";
+                MTUBytes = toString network.mtu;
               };
               wireguardConfig = {
                 PrivateKeyFile = config.age.secrets.wireguard_private_key.path;

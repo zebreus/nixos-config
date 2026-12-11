@@ -10,7 +10,17 @@ import ../../helpers/meta-service.nix "vpn" ({ config, lib, ... }: {
     default = [ ];
     description = "Machines with a public address whose router doesn't forward their WireGuard ports. They connect to the others like machines without a public address.";
   };
+  extraServiceOptions.uplinkMtu = lib.mkOption {
+    type = lib.types.attrsOf lib.types.ints.positive;
+    default = { };
+    description = "The largest packets the internet connection of a machine carries, for the machines where that is less than 1500 bytes.";
+  };
   projectedOptions = {
+    uplinkMtu = lib.mkOption {
+      type = lib.types.ints.positive;
+      readOnly = true;
+      description = "The largest packets this machine's internet connection carries.";
+    };
     interface = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
@@ -33,6 +43,7 @@ import ../../helpers/meta-service.nix "vpn" ({ config, lib, ... }: {
       machine = config.meta.machines.${h};
     in
     {
+      uplinkMtu = svcCfg.uplinkMtu.${h} or 1500;
       interface = "antibuilding${toString machine.address}";
       reachable = reachable machine;
       peers = builtins.filter (other: other.name != h && other.managed && (reachable machine || reachable other)) (lib.attrValues config.meta.machines);

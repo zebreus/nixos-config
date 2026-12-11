@@ -86,8 +86,10 @@ in
       primary = "blanderdash";
     };
 
-    # glouble's FritzBox doesn't forward its WireGuard ports.
+    # glouble's public addresses reach it through a tunnel, which lets no
+    # incoming UDP through and carries packets of up to 1392 bytes.
     vpn.behindNat = [ "glouble" ];
+    vpn.uplinkMtu.glouble = 1392;
 
     # The unmanaged machines reach the mesh through kashenblade.
     vpnGateway.host = "kashenblade";
