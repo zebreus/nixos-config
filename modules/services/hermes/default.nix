@@ -54,6 +54,20 @@ in
             settings.model_catalog.enabled = false;
             # Voice messages are in German.
             settings.stt.language = "de";
+            # On Matrix, only its replies: not the lines it writes between tool
+            # calls, and not the tool calls, which go to logs/tool_calls.log.
+            settings.display.platforms.matrix = {
+              interim_assistant_messages = false;
+              tool_progress = "log";
+            };
+            # Of its background processes, only the ones that failed.
+            settings.display.background_process_notifications = "error";
+            # Longer tasks run in the background, and their results come as a
+            # new message. Without the lines in between, the default would wait
+            # for them within the turn.
+            settings.delegation.gateway_mode = "background";
+            # Hermes' default, and when to delegate.
+            hermesHomeFiles."SOUL.md" = ./SOUL.md;
             # The gateway's health metrics. Not yet the lifecycle events and
             # warnings: the monitoring has no store for traces and logs. The
             # install ID becomes the instance; Hermes can't save the one it
@@ -75,6 +89,8 @@ in
               MATRIX_HOMESERVER = "https://matrix.zebre.us";
               MATRIX_E2EE_MODE = "required";
               MATRIX_ALLOWED_USERS = "@zebreus:zebre.us";
+              # My DM with it, where cron jobs report.
+              MATRIX_HOME_ROOM = "!v0-e27cIsAqRgQ_83D3uw3UdPCdjnctLFCdnGdqhXdo";
             };
             # What the desktop application connects to.
             backend = {
