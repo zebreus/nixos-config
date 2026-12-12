@@ -194,4 +194,9 @@ with import ./public-keys.nix;
   "rudelshopping_stripe_key".publicKeys = [ recovery blanderdash ];
   "n50_camp_admin_password".publicKeys = [ recovery blanderdash ];
   "n50_camp_openrouter_key".publicKeys = [ recovery blanderdash ];
+
+  # Hermes: the environment file with its provider keys, and the token its
+  # desktop clients log in to the gateway with.
+  "hermes_environment".publicKeys = [ recovery kashenblade lennart ];
+  "hermes_session_token".publicKeys = [ recovery kashenblade prandtl lennart ];
 }

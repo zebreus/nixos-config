@@ -60,6 +60,11 @@
       url = "github:zebreus/air-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    hermes-agent = {
+      url = "github:NousResearch/hermes-agent";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
   };
 
   outputs =
@@ -79,6 +84,7 @@
     , gulasch-site
     , rudelshopping
     , air-nix
+    , hermes-agent
     , ...
     }:
     let
@@ -89,6 +95,8 @@
               geheimnix = geheimnix.packages.${prev.stdenv.hostPlatform.system}.default;
               nixos-wallpaper = nixos-wallpaper.packages.${prev.stdenv.hostPlatform.system}.default;
               nginxStable = nixpkgs-small.legacyPackages.${prev.stdenv.hostPlatform.system}.nginxStable;
+              # Without the optional integrations, like Bedrock, Modal or voice.
+              hermes-agent = hermes-agent.packages.${prev.stdenv.hostPlatform.system}.minimal;
             }
         )
       ];
@@ -124,6 +132,7 @@
             air-nix.nixosModules.default
             n50-camp.nixosModules.default
             darmfest2000.nixosModules.default
+            hermes-agent.nixosModules.default
           ];
           commonModules = [
             { age.secretsPath = ./secrets; }

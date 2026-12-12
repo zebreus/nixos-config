@@ -11,6 +11,7 @@
     ./essen-jetzt/meta.nix
     ./event-darmfest/meta.nix
     ./gulasch-sites/meta.nix
+    ./hermes/meta.nix
     ./homepage/meta.nix
     ./homeassistant/meta.nix
     ./mail/meta.nix

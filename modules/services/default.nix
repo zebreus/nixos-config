@@ -10,6 +10,7 @@
     ./essen-jetzt
     ./event-darmfest
     ./gulasch-sites
+    ./hermes
     ./homepage
     ./homeassistant
     ./mail

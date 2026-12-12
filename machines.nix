@@ -99,6 +99,11 @@ in
 
     monitoring.host = "kashenblade";
     homepage.host = "kashenblade";
+
+    hermes = {
+      host = "kashenblade";
+      clients = [ "prandtl" ];
+    };
     # nowhere stays off: the host its bridge connects to, nowhere.wirs.ing, is gone.
 
     ollama.hosts = [ "prandtl" ];

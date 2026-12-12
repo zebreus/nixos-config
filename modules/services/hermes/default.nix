@@ -1,0 +1,71 @@
+{ config, lib, pkgs, ... }:
+let
+  thisMachine = config.meta.self;
+  host = config.meta.machines.${config.meta.services.hermes.host};
+  clients = map (name: config.meta.machines.${name}) config.meta.services.hermes.clients;
+  # Where the desktop application connects to.
+  port = 9119;
+in
+{
+  config = lib.mkMerge [
+    (lib.mkIf thisMachine.hermes.enable {
+      age.secrets = {
+        hermes_environment = { };
+        hermes_session_token = { };
+      };
+
+      isocon.hermes = {
+        tcpPorts = [{ inherit port; mode = "global"; ipv6 = true; }];
+        persist = [{ path = "/var/lib/hermes"; }];
+        credentials = {
+          environment = config.age.secrets.hermes_environment.path;
+          session_token = config.age.secrets.hermes_session_token.path;
+        };
+        config = { lib, pkgs, ... }: {
+          services.hermes-agent = {
+            enable = true;
+            package = pkgs.hermes-agent;
+            settings.model = {
+              provider = "openrouter";
+              default = "nvidia/nemotron-3-ultra-550b-a55b:free";
+            };
+            # What the desktop application connects to.
+            backend = {
+              mode = "serve";
+              host = "::";
+              inherit port;
+              # The gateway reads it too, so both units load it.
+              sessionTokenFile = "%d/session_token";
+            };
+          };
+          systemd.services = lib.genAttrs [ "hermes-agent" "hermes-backend" ] (_: {
+            serviceConfig = {
+              EnvironmentFile = "/run/credentials/@system/environment";
+              LoadCredential = "session_token";
+            };
+          });
+        };
+      };
+
+      networking.firewall.extraInputRules = lib.mkIf (clients != [ ]) ''
+        ip6 saddr { ${lib.concatMapStringsSep ", " (client: client.antibuildingIp6) clients} } tcp dport ${toString port} accept
+        ip saddr { ${lib.concatMapStringsSep ", " (client: client.antibuildingIp4) clients} } tcp dport ${toString port} accept
+      '';
+    })
+
+    (lib.mkIf thisMachine.hermes.client {
+      age.secrets.hermes_session_token = {
+        owner = "lennart";
+        inherit (config.users.users.lennart) group;
+        mode = "0400";
+      };
+
+      environment.systemPackages = [
+        (pkgs.hermes-agent.hermesDesktop.override {
+          extraEnv.HERMES_DESKTOP_REMOTE_URL = "http://${host.fqdn}:${toString port}";
+          extraRun = [ ''export HERMES_DESKTOP_REMOTE_TOKEN="$(< ${config.age.secrets.hermes_session_token.path})"'' ];
+        })
+      ];
+    })
+  ];
+}
