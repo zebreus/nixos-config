@@ -33,7 +33,10 @@ in
   imports = [ ./dns.nix ];
 
   config = mkIf cfg.enable {
-    age.secrets.coturn_static_auth_secret = { };
+    age.secrets = {
+      coturn_static_auth_secret = { };
+      matrix-zebreus_registration_shared_secret = { };
+    };
 
     # Synapse, its database and the nginx for element and synapse-admin run in
     # a gVisor sandbox. The host's nginx proxies to them over IPv6.
@@ -47,12 +50,15 @@ in
         { path = "/var/lib/matrix-synapse"; backup = true; }
         { path = "/var/lib/postgresql"; backup = true; }
       ];
-      credentials.turn = config.age.secrets.coturn_static_auth_secret.path;
+      credentials = {
+        turn = config.age.secrets.coturn_static_auth_secret.path;
+        registration = config.age.secrets.matrix-zebreus_registration_shared_secret.path;
+      };
       config = {
         # Not the host's: it decides the version of postgresql and so of its
         # data directory.
         system.stateVersion = "26.05";
-        systemd.services.matrix-synapse.serviceConfig.LoadCredential = [ "turn" ];
+        systemd.services.matrix-synapse.serviceConfig.LoadCredential = [ "turn" "registration" ];
         services = {
           postgresql = {
             enable = true;
@@ -87,6 +93,8 @@ in
               turn_uris = [ "turn:turn.${config.meta.services.turn.baseDomain}:3478?transport=udp" "turn:turn.${config.meta.services.turn.baseDomain}:3478?transport=tcp" ];
               turn_shared_secret_path = "/run/credentials/matrix-synapse.service/turn";
               turn_user_lifetime = "1h";
+
+              registration_shared_secret_path = "/run/credentials/matrix-synapse.service/registration";
             };
           };
           nginx = {

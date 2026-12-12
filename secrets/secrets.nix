@@ -94,6 +94,9 @@ with import ./public-keys.nix;
   # Shared secret of coturn and the Synapses that hand out its credentials.
   "coturn_static_auth_secret".publicKeys = [ recovery kashenblade ];
 
+  # Lets whoever has it register users on zebre.us, admins too.
+  "matrix-zebreus_registration_shared_secret".publicKeys = [ recovery kashenblade lennart ];
+
   # Mail server password hashes
   # Generate one with `nix-shell -p mkpasswd --run 'mkpasswd -sm bcrypt'`
   "lennart_mail_passwordhash".publicKeys = [ recovery ] ++ mailServers;
@@ -200,4 +203,6 @@ with import ./public-keys.nix;
   # desktop clients log in to the gateway with.
   "hermes_environment".publicKeys = [ recovery kashenblade lennart ];
   "hermes_session_token".publicKeys = [ recovery kashenblade prandtl lennart ];
+  # The access token and device of @bot:zebre.us, as MATRIX_ variables.
+  "hermes_matrix_environment".publicKeys = [ recovery kashenblade lennart ];
 }
