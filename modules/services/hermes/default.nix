@@ -17,7 +17,7 @@ in
       isocon.hermes = {
         # hermes binds :: for IPv6 only.
         tcpPorts = [{ inherit port; mode = "global"; ipv4 = false; ipv6 = true; }];
-        persist = [{ path = "/var/lib/hermes"; }];
+        persist = [{ path = "/var/lib/hermes"; backup = true; }];
         credentials = {
           environment = config.age.secrets.hermes_environment.path;
           session_token = config.age.secrets.hermes_session_token.path;
