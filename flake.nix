@@ -62,7 +62,7 @@
     };
     hermes-agent = {
       url = "github:NousResearch/hermes-agent";
-      inputs.nixpkgs.follows = "nixpkgs";
+      # Not our nixpkgs: its packages patch patchelf for the version in its own.
       inputs.home-manager.follows = "home-manager";
     };
   };
