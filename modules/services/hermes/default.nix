@@ -3,6 +3,7 @@ let
   thisMachine = config.meta.self;
   host = config.meta.machines.${config.meta.services.hermes.host};
   clients = map (name: config.meta.machines.${name}) config.meta.services.hermes.clients;
+  monitoring = config.meta.machines.${config.meta.services.monitoring.host};
   # Where the desktop application connects to.
   port = 9119;
 in
@@ -18,8 +19,13 @@ in
       isocon.hermes = {
         # hermes binds :: for IPv6 only.
         tcpPorts = [{ inherit port; mode = "global"; ipv4 = false; ipv6 = true; }];
-        # Also to matrix.zebre.us on this host.
-        outgoingTcpPorts = [{ port = 53; } { port = 443; local = true; }];
+        # Also to matrix.zebre.us on this host, and to the monitoring's OTLP
+        # receiver.
+        outgoingTcpPorts = [
+          { port = 53; }
+          { port = 443; local = true; }
+          { port = 4318; local = true; internal = true; global = false; }
+        ];
         persist = [{ path = "/var/lib/hermes"; backup = true; }];
         credentials = {
           environment = config.age.secrets.hermes_environment.path;
@@ -37,9 +43,25 @@ in
               key_env = "SLOPFARM_API_KEY";
               default = "slopfarm/recommended-option";
             };
+            # The gateway's health metrics. Prometheus keeps no traces or logs,
+            # so not the lifecycle events and warnings. The install ID becomes
+            # the instance; Hermes can't save the one it would make up.
+            settings.monitoring = {
+              install_id = thisMachine.name;
+              gateway_health_export = {
+                enabled = true;
+                diagnostic_events_enabled = false;
+              };
+              export.otlp = {
+                enabled = true;
+                endpoint = "http://[${monitoring.antibuildingIp6}]:4318/v1/metrics";
+              };
+            };
+            # Missing from the full package, and Hermes can't add them itself
+            # under Nix: the OTLP exporter, and what the document skills need.
+            extraDependencyGroups = [ "otlp" "documents" "documents-pdf" ];
             # As @bot:zebre.us, for me alone. Pairing can't work there: the bot
             # ignores invites from users it doesn't know yet.
-            extraDependencyGroups = [ "matrix" "matrix-e2ee" ];
             environment = {
               MATRIX_HOMESERVER = "https://matrix.zebre.us";
               MATRIX_E2EE_MODE = "required";

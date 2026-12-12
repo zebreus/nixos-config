@@ -95,8 +95,9 @@
               geheimnix = geheimnix.packages.${prev.stdenv.hostPlatform.system}.default;
               nixos-wallpaper = nixos-wallpaper.packages.${prev.stdenv.hostPlatform.system}.default;
               nginxStable = nixpkgs-small.legacyPackages.${prev.stdenv.hostPlatform.system}.nginxStable;
-              # Without the optional integrations, like Bedrock, Modal or voice.
-              hermes-agent = hermes-agent.packages.${prev.stdenv.hostPlatform.system}.minimal;
+              # With its optional integrations, like voice or Matrix: under Nix it
+              # can't install them when they're first used.
+              hermes-agent = hermes-agent.packages.${prev.stdenv.hostPlatform.system}.default;
             }
         )
       ];
