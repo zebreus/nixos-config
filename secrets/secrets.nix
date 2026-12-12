@@ -203,6 +203,7 @@ with import ./public-keys.nix;
   # desktop clients log in to the gateway with.
   "hermes_environment".publicKeys = [ recovery kashenblade lennart ];
   "hermes_session_token".publicKeys = [ recovery kashenblade prandtl lennart ];
-  # The access token and device of @bot:zebre.us, as MATRIX_ variables.
+  # The access token, device and recovery key of @bot:zebre.us, as MATRIX_
+  # variables.
   "hermes_matrix_environment".publicKeys = [ recovery kashenblade lennart ];
 }
