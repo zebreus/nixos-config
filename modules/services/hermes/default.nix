@@ -31,8 +31,11 @@ in
             enable = true;
             package = pkgs.hermes-agent;
             settings.model = {
-              provider = "openrouter";
-              default = "meta/muse-ember-1.1:free";
+              provider = "custom";
+              base_url = "https://slopfarm.de/v1";
+              api_mode = "chat_completions";
+              key_env = "SLOPFARM_API_KEY";
+              default = "slopfarm/recommended-option";
             };
             # As @bot:zebre.us. Without MATRIX_ALLOWED_USERS, whoever writes
             # to it gets a pairing code to approve.
