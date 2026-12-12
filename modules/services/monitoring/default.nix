@@ -33,11 +33,14 @@ in
       grafana_admin_password = { };
     };
 
-    # Grafana and Prometheus run in a gVisor sandbox, which may only connect to
-    # the exporters' ports, on the mesh.
+    # Grafana, Prometheus and the OpenTelemetry Collector run in a gVisor
+    # sandbox, which may only connect to the exporters' ports, on the mesh.
     isocon.monitoring = {
-      # Grafana, and Prometheus for the OTLP receiver below.
-      tcpPorts = map (port: { inherit port; ipv6 = true; }) [ 2342 9090 ];
+      tcpPorts = [
+        { port = 2342; ipv6 = true; }
+        # The collector, for the fleet (see the firewall below).
+        { port = 4318; mode = "global"; ipv4 = false; ipv6 = true; }
+      ];
       outgoingTcpPorts = map (port: { inherit port; local = true; internal = true; global = false; }) [ exporters.node.port exporters.bird.port exporters.postfix.port 9325 9641 ];
       outgoingUdpPorts = [ ];
       persist = [{ path = "/var/lib/grafana"; } { path = "/var/lib/prometheus2"; }];
@@ -83,7 +86,8 @@ in
 
         services.prometheus = {
           enable = true;
-          listenAddress = "[::]";
+          listenAddress = "127.0.0.1";
+          # For the collector's metrics.
           extraFlags = [ "--web.enable-otlp-receiver" ];
           retentionTime = "99y";
           scrapeConfigs = [
@@ -99,6 +103,20 @@ in
             }
           ];
         };
+
+        # Where services that push OTLP send it, like Hermes. Prometheus gets
+        # the metrics; traces and logs need their own stores first.
+        services.opentelemetry-collector = {
+          enable = true;
+          settings = {
+            receivers.otlp.protocols.http.endpoint = "[::]:4318";
+            exporters."otlphttp/prometheus".endpoint = "http://localhost:${toString config.services.prometheus.port}/api/v1/otlp";
+            service.pipelines.metrics = {
+              receivers = [ "otlp" ];
+              exporters = [ "otlphttp/prometheus" ];
+            };
+          };
+        };
       };
     };
 
@@ -111,13 +129,6 @@ in
           proxyPass = "http://[::1]:2342";
           proxyWebsockets = true;
         };
-      };
-      # Prometheus' OTLP receiver, without the rest of its API: the fleet may
-      # push metrics, but not query or reload it.
-      virtualHosts.otlp = {
-        listen = [{ addr = "[::]"; port = 4318; }];
-        locations."= /v1/metrics".proxyPass = "http://[::1]:9090/api/v1/otlp/v1/metrics";
-        locations."/".return = "404";
       };
     };
     networking.firewall.extraInputRules = ''
