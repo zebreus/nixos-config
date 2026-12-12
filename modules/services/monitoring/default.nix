@@ -36,7 +36,8 @@ in
     # Grafana and Prometheus run in a gVisor sandbox, which may only connect to
     # the exporters' ports, on the mesh.
     isocon.monitoring = {
-      tcpPorts = [{ port = 2342; ipv6 = true; }];
+      # Grafana, and Prometheus for the OTLP receiver below.
+      tcpPorts = map (port: { inherit port; ipv6 = true; }) [ 2342 9090 ];
       outgoingTcpPorts = map (port: { inherit port; local = true; internal = true; global = false; }) [ exporters.node.port exporters.bird.port exporters.postfix.port 9325 9641 ];
       outgoingUdpPorts = [ ];
       persist = [{ path = "/var/lib/grafana"; } { path = "/var/lib/prometheus2"; }];
@@ -82,7 +83,8 @@ in
 
         services.prometheus = {
           enable = true;
-          listenAddress = "127.0.0.1";
+          listenAddress = "[::]";
+          extraFlags = [ "--web.enable-otlp-receiver" ];
           retentionTime = "99y";
           scrapeConfigs = [
             (mkJob "node" exporters.node.port machines)
@@ -110,6 +112,16 @@ in
           proxyWebsockets = true;
         };
       };
+      # Prometheus' OTLP receiver, without the rest of its API: the fleet may
+      # push metrics, but not query or reload it.
+      virtualHosts.otlp = {
+        listen = [{ addr = "[::]"; port = 4318; }];
+        locations."= /v1/metrics".proxyPass = "http://[::1]:9090/api/v1/otlp/v1/metrics";
+        locations."/".return = "404";
+      };
     };
+    networking.firewall.extraInputRules = ''
+      ip6 saddr { ${lib.concatMapStringsSep ", " (machine: machine.antibuildingIp6) machines} } tcp dport 4318 accept
+    '';
   };
 }
