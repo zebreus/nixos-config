@@ -110,10 +110,10 @@ in
           enable = true;
           settings = {
             receivers.otlp.protocols.http.endpoint = "[::]:4318";
-            exporters."otlphttp/prometheus".endpoint = "http://localhost:${toString config.services.prometheus.port}/api/v1/otlp";
+            exporters."otlp_http/prometheus".endpoint = "http://localhost:${toString config.services.prometheus.port}/api/v1/otlp";
             service.pipelines.metrics = {
               receivers = [ "otlp" ];
-              exporters = [ "otlphttp/prometheus" ];
+              exporters = [ "otlp_http/prometheus" ];
             };
           };
         };
