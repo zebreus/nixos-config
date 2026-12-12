@@ -50,6 +50,10 @@ in
               key_env = "SLOPFARM_API_KEY";
               default = "slopfarm/recommended-option";
             };
+            # Its list of models from Nous, useless with slopfarm.
+            settings.model_catalog.enabled = false;
+            # Voice messages are in German.
+            settings.stt.language = "de";
             # The gateway's health metrics. Not yet the lifecycle events and
             # warnings: the monitoring has no store for traces and logs. The
             # install ID becomes the instance; Hermes can't save the one it
