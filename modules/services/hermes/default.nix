@@ -37,12 +37,13 @@ in
               key_env = "SLOPFARM_API_KEY";
               default = "slopfarm/recommended-option";
             };
-            # As @bot:zebre.us. Without MATRIX_ALLOWED_USERS, whoever writes
-            # to it gets a pairing code to approve.
+            # As @bot:zebre.us, for me alone. Pairing can't work there: the bot
+            # ignores invites from users it doesn't know yet.
             extraDependencyGroups = [ "matrix" "matrix-e2ee" ];
             environment = {
               MATRIX_HOMESERVER = "https://matrix.zebre.us";
               MATRIX_E2EE_MODE = "required";
+              MATRIX_ALLOWED_USERS = "@zebreus:zebre.us";
             };
             # What the desktop application connects to.
             backend = {
