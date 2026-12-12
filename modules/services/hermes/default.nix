@@ -28,7 +28,7 @@ in
             package = pkgs.hermes-agent;
             settings.model = {
               provider = "openrouter";
-              default = "nvidia/nemotron-3-ultra-550b-a55b:free";
+              default = "meta/muse-ember-1.1:free";
             };
             # What the desktop application connects to.
             backend = {
