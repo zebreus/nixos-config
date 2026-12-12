@@ -15,7 +15,8 @@ in
       };
 
       isocon.hermes = {
-        tcpPorts = [{ inherit port; mode = "global"; ipv6 = true; }];
+        # hermes binds :: for IPv6 only.
+        tcpPorts = [{ inherit port; mode = "global"; ipv4 = false; ipv6 = true; }];
         persist = [{ path = "/var/lib/hermes"; }];
         credentials = {
           environment = config.age.secrets.hermes_environment.path;
@@ -38,6 +39,9 @@ in
               sessionTokenFile = "%d/session_token";
             };
           };
+          # For cron jobs that survive restarts, but a user's systemd can't
+          # start in the guest: PAM needs the setuid unix_chkpwd.
+          users.users.hermes.linger = false;
           systemd.services = lib.genAttrs [ "hermes-agent" "hermes-backend" ] (_: {
             serviceConfig = {
               EnvironmentFile = "/run/credentials/@system/environment";
@@ -49,7 +53,6 @@ in
 
       networking.firewall.extraInputRules = lib.mkIf (clients != [ ]) ''
         ip6 saddr { ${lib.concatMapStringsSep ", " (client: client.antibuildingIp6) clients} } tcp dport ${toString port} accept
-        ip saddr { ${lib.concatMapStringsSep ", " (client: client.antibuildingIp4) clients} } tcp dport ${toString port} accept
       '';
     })
 
