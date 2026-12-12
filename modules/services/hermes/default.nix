@@ -32,10 +32,17 @@ in
           matrix = config.age.secrets.hermes_matrix_environment.path;
           session_token = config.age.secrets.hermes_session_token.path;
         };
-        config = { lib, pkgs, ... }: {
+        config = { config, lib, pkgs, ... }: {
           services.hermes-agent = {
             enable = true;
-            package = pkgs.hermes-agent;
+            # With what's missing from the full package, as Hermes can't add it
+            # itself under Nix: the OTLP exporter, and what the document skills
+            # need.
+            package = pkgs.hermes-agent.override { extraDependencyGroups = [ "otlp" "documents" "documents-pdf" ]; };
+            # Its Python, which the document skills look for first. Their
+            # fallback, `hermes pm environment`, needs a source tree that the
+            # Nix package lacks.
+            extraPackages = [ config.services.hermes-agent.package.hermesVenv ];
             settings.model = {
               provider = "custom";
               base_url = "https://slopfarm.de/v1";
@@ -58,9 +65,6 @@ in
                 endpoint = "http://[${monitoring.antibuildingIp6}]:4318/v1/metrics";
               };
             };
-            # Missing from the full package, and Hermes can't add them itself
-            # under Nix: the OTLP exporter, and what the document skills need.
-            extraDependencyGroups = [ "otlp" "documents" "documents-pdf" ];
             # As @bot:zebre.us, for me alone. Pairing can't work there: the bot
             # ignores invites from users it doesn't know yet.
             environment = {
