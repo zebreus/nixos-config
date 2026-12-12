@@ -11,15 +11,19 @@ in
     (lib.mkIf thisMachine.hermes.enable {
       age.secrets = {
         hermes_environment = { };
+        hermes_matrix_environment = { };
         hermes_session_token = { };
       };
 
       isocon.hermes = {
         # hermes binds :: for IPv6 only.
         tcpPorts = [{ inherit port; mode = "global"; ipv4 = false; ipv6 = true; }];
+        # Also to matrix.zebre.us on this host.
+        outgoingTcpPorts = [{ port = 53; } { port = 443; local = true; }];
         persist = [{ path = "/var/lib/hermes"; backup = true; }];
         credentials = {
           environment = config.age.secrets.hermes_environment.path;
+          matrix = config.age.secrets.hermes_matrix_environment.path;
           session_token = config.age.secrets.hermes_session_token.path;
         };
         config = { lib, pkgs, ... }: {
@@ -29,6 +33,13 @@ in
             settings.model = {
               provider = "openrouter";
               default = "meta/muse-ember-1.1:free";
+            };
+            # As @bot:zebre.us. Without MATRIX_ALLOWED_USERS, whoever writes
+            # to it gets a pairing code to approve.
+            extraDependencyGroups = [ "matrix" "matrix-e2ee" ];
+            environment = {
+              MATRIX_HOMESERVER = "https://matrix.zebre.us";
+              MATRIX_E2EE_MODE = "required";
             };
             # What the desktop application connects to.
             backend = {
@@ -44,7 +55,7 @@ in
           users.users.hermes.linger = false;
           systemd.services = lib.genAttrs [ "hermes-agent" "hermes-backend" ] (_: {
             serviceConfig = {
-              EnvironmentFile = "/run/credentials/@system/environment";
+              EnvironmentFile = map (name: "/run/credentials/@system/${name}") [ "environment" "matrix" ];
               LoadCredential = "session_token";
             };
           });
