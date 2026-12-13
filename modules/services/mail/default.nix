@@ -190,10 +190,12 @@ in
             };
           };
 
-          # Accounts without credentials, which the provisioning just created,
-          # get their first password. Later ones, set by the users, stay.
-          systemd.services.stalwart-passwords = {
-            description = "Stalwart's first passwords";
+          # What the provisioning leaves: loading the certificate, which
+          # reloading the settings doesn't, and the first password of accounts
+          # without credentials, which it just created. Later ones, set by the
+          # users, stay.
+          systemd.services.stalwart-provision-finish = {
+            description = "Stalwart's certificate and first passwords";
             wantedBy = [ "multi-user.target" ];
             after = [ "stalwart-provision.service" ];
             requires = [ "stalwart-provision.service" ];
@@ -210,6 +212,7 @@ in
             script = ''
               STALWART_PASSWORD=$(systemd-creds cat admin)
               export STALWART_PASSWORD
+              stalwart-cli create Action/ReloadTlsCertificates
               accounts=$(stalwart-cli query Account --fields id,emailAddress,credentials --json)
             '' + lib.concatStrings (lib.mapAttrsToList
               (address: account: ''
