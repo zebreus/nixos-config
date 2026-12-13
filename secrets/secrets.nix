@@ -138,6 +138,8 @@ with import ./public-keys.nix;
   "darmfest_de_dkim_rsa_pub".publicKeys = [ recovery ] ++ mailServers;
   "himmel_mail_password".publicKeys = [ recovery blanderdash kashenblade prandtl ];
   "himmel_mail_passwordhash".publicKeys = [ recovery ] ++ mailServers;
+  # Stalwart's fallback administrator, which provisions it.
+  "stalwart_admin_password".publicKeys = [ recovery lennart ] ++ mailServers;
   "glouble_dkim_rsa".publicKeys = [ recovery ] ++ mailServers;
   "glouble_dkim_rsa_pub".publicKeys = [ recovery ] ++ mailServers;
   "glouble_mail_password".publicKeys = [ recovery glouble ];

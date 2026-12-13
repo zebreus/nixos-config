@@ -639,6 +639,7 @@
         "nixvirt": "nixvirt",
         "rudelshopping": "rudelshopping",
         "simple-nix-mailserver": "simple-nix-mailserver",
+        "stalwart-module": "stalwart-module",
         "suckmore-org": "suckmore-org"
       }
     },
@@ -706,6 +707,23 @@
         "ref": "main",
         "repo": "nixos-mailserver",
         "type": "gitlab"
+      }
+    },
+    "stalwart-module": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796033038,
+        "narHash": "sha256-vbMCW1Ak5oqpX9lrUbV5UYKXKH2Ehla3HCyf0kA5YPE=",
+        "owner": "0x57e11a",
+        "repo": "nixpkgs",
+        "rev": "08a36c119ac8efd245bcca35d6955d83b5cabf3c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "0x57e11a",
+        "repo": "nixpkgs",
+        "rev": "08a36c119ac8efd245bcca35d6955d83b5cabf3c",
+        "type": "github"
       }
     },
     "suckmore-org": {

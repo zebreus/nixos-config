@@ -19,6 +19,12 @@
       url = "gitlab:simple-nixos-mailserver/nixos-mailserver/main";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # nixpkgs' Stalwart module for Stalwart 1.x, from NixOS/nixpkgs#552103,
+    # until that's merged.
+    stalwart-module = {
+      url = "github:0x57e11a/nixpkgs/08a36c119ac8efd245bcca35d6955d83b5cabf3c";
+      flake = false;
+    };
     nixos-wallpaper = {
       url = "github:zebreus/nixos-dark-wallpaper";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -74,6 +80,7 @@
     , disko
     , geheimnix
     , simple-nix-mailserver
+    , stalwart-module
     , nixos-wallpaper
     , besserestrichliste
     , lanzaboote
@@ -126,6 +133,10 @@
             overlayNixpkgs
             home-manager.nixosModules.home-manager
             simple-nix-mailserver.nixosModules.default
+            {
+              disabledModules = [ "services/mail/stalwart.nix" ];
+              imports = map (file: "${stalwart-module}/nixos/modules/services/mail/stalwart/${file}") [ "default.nix" "provision.nix" ];
+            }
             besserestrichliste.nixosModules.aarch64-linux.default
             suckmore-org.nixosModules.default
             gulasch-site.nixosModules.default

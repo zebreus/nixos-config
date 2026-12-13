@@ -4,36 +4,231 @@ let
   inherit (cfg) baseDomain;
   mailFqdn = "mail.${baseDomain}";
   certDirectory = config.security.acme.certs.${mailFqdn}.directory;
+  monitoring = config.meta.machines.${config.meta.services.monitoring.host};
 
-  # The mail domains, each with the secret of its DKIM key. Every domain needs
-  # one: for a domain without, SNM silently signs with a new key that isn't in
-  # DNS.
+  # The mail domains, each with the secret of its DKIM key.
   dkimKeys = lib.genAttrs [ baseDomain config.meta.infraDomain "darmfest.de" ]
     (domain: "${builtins.replaceStrings [ "." "-" ] [ "_" "_" ] domain}_dkim_rsa")
   // lib.listToAttrs (map (machine: lib.nameValuePair machine.fqdn "${machine.name}_dkim_rsa") config.meta.managedMachines);
 
-  # The accounts, each with the secret of its password hash.
+  # The accounts, each with the secret of the hash of its first password. An
+  # account also gets the mail to the other addresses of its catchAll
+  # domains, and may send from them.
   accounts = {
     "lennart@${baseDomain}" = {
       passwordHash = "lennart_mail_passwordhash";
-      aliases = [ "postmaster@${baseDomain}" "dmarc-reports@${baseDomain}" "abuse@${baseDomain}" "@${baseDomain}" "@${config.meta.infraDomain}" ];
+      aliases = [ "postmaster@${baseDomain}" "dmarc-reports@${baseDomain}" "abuse@${baseDomain}" ];
+      catchAll = [ baseDomain config.meta.infraDomain ];
     };
     "himmel@darmfest.de" = {
       passwordHash = "himmel_mail_passwordhash";
-      aliases = [ "@darmfest.de" ];
+      aliases = [ ];
+      catchAll = [ "darmfest.de" ];
     };
   } // lib.listToAttrs (map
     (machine: lib.nameValuePair "root@${machine.fqdn}" {
       passwordHash = "${machine.name}_mail_passwordhash";
-      # Allow sending and receiving from all users at the machine.
-      aliases = [ "@${machine.fqdn}" ];
+      aliases = [ ];
+      # For all users at the machine.
+      catchAll = [ machine.fqdn ];
     })
     config.meta.managedMachines);
   passwordHashes = lib.mapAttrsToList (_: account: account.passwordHash) accounts;
+  catchAlls = lib.concatMapAttrs (address: account: lib.genAttrs account.catchAll (_: address)) accounts;
+
+  maxMessageSize = (2048 + 50) * 1024 * 1024; # 2 GiB + 50 MiB
+  # JMAP, CalDAV, CardDAV and the web interface, behind nginx.
+  httpPort = 8080;
+  # TODO: 25, 465 and 993 once Stalwart replaces the old mail server.
+  ports = { smtp = 2525; submissions = 4465; imaps = 9993; };
+
+  # Stalwart in a gVisor sandbox.
+  stalwart = {
+    tcpPorts = map (port: { inherit port; mode = "global"; ipv6 = true; }) (lib.attrValues ports)
+      ++ [{ port = httpPort; }];
+    # SMTP to other servers, HTTPS for the spam filter's rules, DNS for kresd,
+    # also to this host's own nameserver, Pyzor, and the monitoring's OTLP
+    # receiver.
+    outgoingTcpPorts = [
+      { port = 25; }
+      { port = 443; }
+      { port = 53; local = true; }
+      { port = 4318; local = true; internal = true; global = false; }
+    ];
+    outgoingUdpPorts = [{ port = 53; local = true; } { port = 24441; }];
+    persist = [{ path = "/var/lib/stalwart"; }];
+    credentials = {
+      admin = config.age.secrets.stalwart_admin_password.path;
+      tls_cert = "${certDirectory}/fullchain.pem";
+      tls_key = "${certDirectory}/key.pem";
+    } // lib.genAttrs (lib.attrValues dkimKeys ++ passwordHashes) (secret: config.age.secrets.${secret}.path);
+    config = { config, pkgs, ... }:
+      let
+        variant = type: value: { "@type" = type; } // value;
+        # A file of the credentials above.
+        file = credential: variant "File" { filePath = "/run/credentials/stalwart.service/${credential}"; };
+        # Plan IDs, which other objects refer to with #<id>.
+        id = kind: name: "${kind}-${builtins.replaceStrings [ "." "@" ] [ "-" "-" ] name}";
+        domainId = domain: "#${id "domain" domain}";
+        addressFields = address:
+          let parts = lib.splitString "@" address;
+          in { name = lib.head parts; domainId = domainId (lib.last parts); };
+        url = "http://127.0.0.1:${toString httpPort}";
+      in
+      {
+        services.stalwart = {
+          enable = true;
+          package = pkgs.stalwart_1;
+          stateVersion = "26.11";
+          url = "https://${mailFqdn}";
+          # For the provisioning, with the password from the credential of the
+          # same name.
+          admin = {
+            enable = true;
+            username = "admin";
+          };
+          # What the container gets, for the files below.
+          credentials = lib.genAttrs ([ "tls_cert" "tls_key" ] ++ lib.attrValues dkimKeys) (credential: "/run/credentials/@system/${credential}");
+          provision = {
+            enable = true;
+            urls = [ url ];
+            singletons = {
+              SystemSettings = {
+                defaultHostname = mailFqdn;
+                defaultDomainId = domainId baseDomain;
+                defaultCertificateId = "#certificate";
+              };
+              Http.clientIpSource = "xForwardedFor";
+              MtaStageAuth.mustMatchSender = {
+                match = lib.mapAttrsToList
+                  (address: account: {
+                    "if" = "authenticated_as == '${address}' && (${lib.concatMapStringsSep " || " (domain: "sender_domain == '${domain}'") account.catchAll})";
+                    "then" = "false";
+                  })
+                  accounts;
+                "else" = "true";
+              };
+              MtaStageData.maxMessageSize."else" = toString maxMessageSize;
+              Email = {
+                inherit maxMessageSize;
+                maxAttachmentSize = maxMessageSize;
+                # The names from before Stalwart, which the clients use.
+                defaultFolders = lib.mapAttrs (_: name: { inherit name; }) {
+                  trash = "Trash";
+                  junk = "Junk";
+                  drafts = "Drafts";
+                  sent = "Sent";
+                  archive = "Archive";
+                };
+              };
+              # Trash and junk stay until they're deleted, as before.
+              DataRetention.expungeTrashAfter = null;
+              Metrics.openTelemetry = variant "Http" { url = "http://[${monitoring.antibuildingIp6}]:4318"; };
+            };
+            objects = {
+              NetworkListener = {
+                reconcile = true;
+                match = [ "name" ];
+                objects = lib.mapAttrs' (name: listener: lib.nameValuePair (id "listener" name) ({ inherit name; } // listener)) {
+                  smtp = { protocol = "smtp"; bind = [ "[::]:${toString ports.smtp}" ]; };
+                  submissions = { protocol = "smtp"; bind = [ "[::]:${toString ports.submissions}" ]; implicitTls = true; };
+                  imaps = { protocol = "imap"; bind = [ "[::]:${toString ports.imaps}" ]; implicitTls = true; };
+                  http = { protocol = "http"; bind = [ "[::]:${toString httpPort}" ]; useTls = false; };
+                };
+              };
+              Certificate = {
+                reconcile = true;
+                objects.certificate = {
+                  certificate = file "tls_cert";
+                  privateKey = file "tls_key";
+                };
+              };
+              # Not reconciled: removing a domain or an account here leaves it,
+              # and its mail, in Stalwart.
+              Domain = {
+                match = [ "name" ];
+                objects = lib.mapAttrs'
+                  (domain: _: lib.nameValuePair (id "domain" domain) {
+                    name = domain;
+                    catchAllAddress = catchAlls.${domain} or null;
+                    certificateManagement = variant "Manual" { };
+                    dkimManagement = variant "Manual" { };
+                    dnsManagement = variant "Manual" { };
+                  })
+                  dkimKeys;
+              };
+              DkimSignature = {
+                reconcile = true;
+                match = [ "domainId" "selector" ];
+                objects = lib.mapAttrs'
+                  (domain: secret: lib.nameValuePair (id "dkim" domain) (variant "Dkim1RsaSha256" {
+                    domainId = domainId domain;
+                    selector = "mail";
+                    privateKey = file secret;
+                  }))
+                  dkimKeys;
+              };
+              Account = {
+                match = [ "name" "domainId" ];
+                objects = lib.mapAttrs'
+                  (address: account: lib.nameValuePair (id "account" address) (variant "User" (addressFields address // {
+                    aliases = map addressFields account.aliases;
+                  })))
+                  accounts;
+              };
+              Tracer = {
+                reconcile = true;
+                match = [ "@type" ];
+                objects.journal = variant "Journal" { level = "info"; };
+              };
+            };
+          };
+        };
+
+        # Accounts without credentials, which the provisioning just created,
+        # get their first password. Later ones, set by the users, stay.
+        systemd.services.stalwart-passwords = {
+          description = "Stalwart's first passwords";
+          wantedBy = [ "multi-user.target" ];
+          after = [ "stalwart-provision.service" ];
+          requires = [ "stalwart-provision.service" ];
+          partOf = [ "stalwart.service" ];
+          path = [ pkgs.stalwart-cli pkgs.jq ];
+          environment = {
+            STALWART_URL = url;
+            STALWART_USER = "admin";
+          };
+          serviceConfig = {
+            Type = "oneshot";
+            LoadCredential = [ "admin" ] ++ passwordHashes;
+          };
+          script = ''
+            STALWART_PASSWORD=$(systemd-creds cat admin)
+            export STALWART_PASSWORD
+            accounts=$(stalwart-cli query Account --fields id,emailAddress,credentials --json)
+          '' + lib.concatStrings (lib.mapAttrsToList
+            (address: account: ''
+              id=$(jq -r --arg address ${address} 'select(.emailAddress == $address and (.credentials // []) == []) | .id' <<< "$accounts")
+              if [ -n "$id" ]; then
+                jq -n --rawfile hash "$CREDENTIALS_DIRECTORY/${account.passwordHash}" '{ credentials: [{ "@type": "Password", secret: ($hash | rtrimstr("\n")) }] }' \
+                  | stalwart-cli update Account "$id" --stdin
+              fi
+            '')
+            accounts);
+        };
+
+        # Spamhaus and URIBL refuse queries that come through public resolvers.
+        services.kresd.enable = true;
+        networking.nameservers = [ "127.0.0.1" ];
+      };
+  };
 in
 {
   config = lib.mkIf cfg.enable {
-    age.secrets = lib.genAttrs (lib.attrValues dkimKeys ++ passwordHashes) (_: { });
+    age.secrets = lib.genAttrs ([ "stalwart_admin_password" ] ++ lib.attrValues dkimKeys ++ passwordHashes) (_: { });
+
+    # TODO: replaces isocon.mail once it's tested.
+    isocon.mail-next = stalwart;
 
     # simple-nixos-mailserver in a gVisor sandbox.
     isocon.mail = {
@@ -64,14 +259,14 @@ in
           domains = lib.attrNames dkimKeys;
           dkim.domains = lib.mapAttrs (_: secret: { selectors.mail.keyFile = "/run/credentials/rspamd.service/${secret}"; }) dkimKeys;
 
-          messageSizeLimit = (2048 + 50) * 1024 * 1024; # 2 GiB + 50 MiB
+          messageSizeLimit = maxMessageSize;
 
           # Spamhaus and URIBL refuse queries that come through public resolvers.
           localDnsResolver = true;
 
           accounts = lib.mapAttrs
             (_: account: {
-              inherit (account) aliases;
+              aliases = account.aliases ++ map (domain: "@${domain}") account.catchAll;
               hashedPasswordFile = "/run/credentials/dovecot.service/${account.passwordHash}";
             })
             accounts;
@@ -138,27 +333,32 @@ in
       };
     };
 
-    # pasta's ports for 25, 465 and 993, see isocon's tcpPorts.
-    networking.firewall.allowedTCPPorts = [ 30025 30465 30993 ];
+    # pasta's ports for 25, 465 and 993, see isocon's tcpPorts, and Stalwart's
+    # test ports.
+    networking.firewall.allowedTCPPorts = [ 30025 30465 30993 ] ++ lib.attrValues ports;
     monitoring.scrapePorts = [ 9154 ];
 
-    # Obtain and renew the mail server's TLS certificate via ACME HTTP-01.
-    # This nginx vhost serves the .well-known/acme-challenge. nginx, port
-    # 80/443 and the ACME defaults are already configured in modules/shared.nix.
+    # The web interface, JMAP, CalDAV and CardDAV, and the ACME challenge for
+    # the certificate, which the mail container gets.
     services.nginx = {
       enable = true;
       virtualHosts.${mailFqdn} = {
         enableACME = true;
         forceSSL = true;
+        locations."/" = {
+          proxyPass = "http://127.0.0.1:${toString httpPort}";
+          proxyWebsockets = true;
+          extraConfig = "client_max_body_size ${toString maxMessageSize};";
+        };
       };
     };
-    # The container gets the certificate as a credential, which it only reads
-    # when it starts.
-    security.acme.certs.${mailFqdn}.reloadServices = [ "isocon-mail.service" ];
-    systemd.services.isocon-mail = {
+    # The containers get the certificate as a credential, which they only read
+    # when they start.
+    security.acme.certs.${mailFqdn}.reloadServices = [ "isocon-mail.service" "isocon-mail-next.service" ];
+    systemd.services = lib.genAttrs [ "isocon-mail" "isocon-mail-next" ] (_: {
       wants = [ "acme-${mailFqdn}.service" ];
       after = [ "acme-${mailFqdn}.service" ];
-    };
+    });
 
     services.restic.backups.isocon-mail.timerConfig.OnCalendar = "hourly";
   };
