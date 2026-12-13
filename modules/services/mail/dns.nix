@@ -25,6 +25,12 @@ in
       _submissions._tcp IN SRV 0 5 465 mail.zebre.us.
       _imap._tcp IN SRV 0 0 0 .
       _imaps._tcp IN SRV 0 5 993 mail.zebre.us.
+      ; CalDAV, CardDAV and JMAP, only over HTTPS:
+      _caldav._tcp IN SRV 0 0 0 .
+      _caldavs._tcp IN SRV 0 5 443 mail.zebre.us.
+      _carddav._tcp IN SRV 0 0 0 .
+      _carddavs._tcp IN SRV 0 5 443 mail.zebre.us.
+      _jmap._tcp IN SRV 0 5 443 mail.zebre.us.
     ''
     +
     (builtins.concatStringsSep "\n" (
@@ -63,6 +69,12 @@ in
         _submissions._tcp IN SRV 0 5 465 mail.zebre.us.
         _imap._tcp IN SRV 0 0 0 .
         _imaps._tcp IN SRV 0 5 993 mail.zebre.us.
+        ; CalDAV, CardDAV and JMAP, only over HTTPS:
+        _caldav._tcp IN SRV 0 0 0 .
+        _caldavs._tcp IN SRV 0 5 443 mail.zebre.us.
+        _carddav._tcp IN SRV 0 0 0 .
+        _carddavs._tcp IN SRV 0 5 443 mail.zebre.us.
+        _jmap._tcp IN SRV 0 5 443 mail.zebre.us.
       '';
 
     # An event domain
@@ -78,6 +90,12 @@ in
       _submissions._tcp IN SRV 0 5 465 mail.zebre.us.
       _imap._tcp IN SRV 0 0 0 .
       _imaps._tcp IN SRV 0 5 993 mail.zebre.us.
+      ; CalDAV, CardDAV and JMAP, only over HTTPS:
+      _caldav._tcp IN SRV 0 0 0 .
+      _caldavs._tcp IN SRV 0 5 443 mail.zebre.us.
+      _carddav._tcp IN SRV 0 0 0 .
+      _carddavs._tcp IN SRV 0 5 443 mail.zebre.us.
+      _jmap._tcp IN SRV 0 5 443 mail.zebre.us.
     '';
   };
 }

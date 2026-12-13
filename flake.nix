@@ -15,10 +15,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
-    simple-nix-mailserver = {
-      url = "gitlab:simple-nixos-mailserver/nixos-mailserver/main";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     # nixpkgs' Stalwart module for Stalwart 1.x, from NixOS/nixpkgs#552103,
     # until that's merged.
     stalwart-module = {
@@ -79,7 +75,6 @@
     , home-manager
     , disko
     , geheimnix
-    , simple-nix-mailserver
     , stalwart-module
     , nixos-wallpaper
     , besserestrichliste
@@ -132,7 +127,6 @@
             geheimnix.nixosModules.default
             overlayNixpkgs
             home-manager.nixosModules.home-manager
-            simple-nix-mailserver.nixosModules.default
             {
               disabledModules = [ "services/mail/stalwart.nix" ];
               imports = map (file: "${stalwart-module}/nixos/modules/services/mail/stalwart/${file}") [ "default.nix" "provision.nix" ];

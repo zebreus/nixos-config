@@ -41,7 +41,7 @@ in
         # The collector, for the fleet (see the firewall below).
         { port = 4318; mode = "global"; ipv4 = false; ipv6 = true; }
       ];
-      outgoingTcpPorts = map (port: { inherit port; local = true; internal = true; global = false; }) [ exporters.node.port exporters.bird.port exporters.postfix.port 9325 9641 ];
+      outgoingTcpPorts = map (port: { inherit port; local = true; internal = true; global = false; }) [ exporters.node.port exporters.bird.port 9325 9641 ];
       outgoingUdpPorts = [ ];
       persist = [{ path = "/var/lib/grafana"; } { path = "/var/lib/prometheus2"; }];
       credentials = {
@@ -93,7 +93,6 @@ in
           scrapeConfigs = [
             (mkJob "node" exporters.node.port machines)
             (mkJob "bird" exporters.bird.port machines)
-            (mkJob "postfix" exporters.postfix.port (lib.filter (machine: machine.mail.enable) machines))
             (mkJob "turn" 9641 (lib.filter (machine: machine.turn.enable) machines))
             # The bird of the dn42 router's container (../dn42-router).
             (mkJob "dn42" 9325 (lib.filter (machine: machine.dn42Router.enable) machines))
