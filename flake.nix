@@ -136,6 +136,8 @@
             {
               disabledModules = [ "services/mail/stalwart.nix" ];
               imports = map (file: "${stalwart-module}/nixos/modules/services/mail/stalwart/${file}") [ "default.nix" "provision.nix" ];
+              # Its documentation is missing from our nixpkgs' redirects.
+              documentation.nixos.checkRedirects = false;
             }
             besserestrichliste.nixosModules.aarch64-linux.default
             suckmore-org.nixosModules.default
