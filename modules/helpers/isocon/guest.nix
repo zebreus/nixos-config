@@ -12,8 +12,8 @@ let
       hostName = name;
       # eth0 is pasta's tap device (./network.nix); gVisor takes its address from there.
       useDHCP = false;
-      # pasta forwards DNS there to the host's resolver (./network.nix).
-      nameservers = [ container.gateway4 ];
+      # With dns, pasta forwards DNS to the gateway to the host's resolver (./network.nix).
+      nameservers = if container.dns then [ container.gateway4 ] else [ "1.1.1.1" "9.9.9.9" "2606:4700:4700::1111" ];
       # NixOS hands the nameservers to resolvconf in network-local-commands,
       # which needs CAP_NET_ADMIN, so the guest would get no nameservers.
       resolvconf.enable = false;

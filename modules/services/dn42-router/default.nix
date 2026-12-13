@@ -99,6 +99,7 @@ in
     # sessions through the tunnels and the exchange, and hands its routes to the
     # host's bird. For that it needs no access to the host's network stack.
     isocon.bird = {
+      dns = true;
       # config is the guest's in here.
       config = { config, ... }:
         let

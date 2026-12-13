@@ -18,6 +18,7 @@ in
 
   config = lib.mkIf cfg.enable {
     isocon.essen-jetzt = {
+      dns = true;
       tcpPorts = [{ port = 13946; ipv6 = true; }];
       # deno's module cache
       persist = [{ path = "/var/lib/essenjetzt"; }];

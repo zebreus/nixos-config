@@ -7,10 +7,10 @@
 # the host itself and other containers (local), private, link-local and VPN
 # ranges (internal) or public addresses (global). The host forwards the
 # container's `tcpPorts` and `udpPorts` on loopback, or with mode global on all
-# of its addresses, for each of the port's IP versions, and nothing else. The
-# guest's DNS goes to its gateway, which pasta forwards to the host's resolver,
-# so names resolve as on the host, dn42's too, and DNS blocklists see the
-# host's address instead of a public resolver's.
+# of its addresses, for each of the port's IP versions, and nothing else. With
+# `dns`, the guest's DNS goes to its gateway, which pasta forwards to the host's
+# resolver, so names resolve as on the host, dn42's too, and DNS blocklists see
+# the host's address instead of a public resolver's.
 { config, lib, pkgs, ... }:
 let
   cfg = config.isocon;
@@ -77,7 +77,7 @@ let
       --config-net --ns-ifname eth0 \
       --address ${container.address4} --netmask 24 --gateway ${container.gateway4} \
       --address ${container.address6} --gateway ${container.gateway6} --no-map-gw \
-      --dns-forward ${container.gateway4} --dns-host ${hostResolver} \
+      ${lib.optionalString container.dns "--dns-forward ${container.gateway4} --dns-host ${hostResolver}"} \
       --no-dhcp --no-dhcpv6 --no-ra --no-splice \
       ${forwardedPorts "tcp" container.tcpPorts} ${forwardedPorts "udp" container.udpPorts} \
       --tcp-ns none --udp-ns none
@@ -167,6 +167,12 @@ in
           elements = { ${lib.concatMapStringsSep ", " (name: toString (uidBase name)) (builtins.attrNames cfg)} }
         }
 
+        # Those with dns.
+        set dns {
+          typeof meta skuid
+          ${elements (map (name: toString (uidBase name)) (builtins.attrNames (lib.filterAttrs (_: container: container.dns) cfg)))}
+        }
+
         set outgoing-local {
           typeof meta skuid . meta l4proto . ct original proto-dst
           flags interval
@@ -192,7 +198,7 @@ in
           # has already changed it for other containers' ports below 1024.
           type filter hook output priority filter; policy accept;
           meta skuid @containers ct state established,related accept
-          meta skuid @containers ip daddr ${hostResolver} meta l4proto { tcp, udp } th dport 53 accept
+          meta skuid @dns ip daddr ${hostResolver} meta l4proto { tcp, udp } th dport 53 accept
           meta skuid . meta l4proto . ct original proto-dst @outgoing-local fib daddr type local accept
           meta skuid @containers fib daddr type local drop
           meta skuid . meta l4proto . ct original proto-dst @outgoing-internal ip daddr @private4 accept

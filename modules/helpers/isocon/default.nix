@@ -89,8 +89,9 @@ in
         };
         tcpPorts = ports "TCP";
         udpPorts = ports "UDP";
-        outgoingTcpPorts = outgoingPorts "TCP" [{ port = 443; }];
-        outgoingUdpPorts = outgoingPorts "UDP" [ ];
+        outgoingTcpPorts = outgoingPorts "TCP" [{ port = 53; } { port = 443; }];
+        outgoingUdpPorts = outgoingPorts "UDP" [{ port = 53; }];
+        dns = lib.mkEnableOption "resolving names through the host's pdns-recursor, like the host, which also resolves dn42's names (./network.nix). Without it, the guest asks public resolvers, which needs port 53 in outgoingTcpPorts and outgoingUdpPorts";
         persist = lib.mkOption {
           type = lib.types.listOf (lib.types.submodule ({ config, ... }: {
             options = {
