@@ -93,7 +93,6 @@ in
 
     # The apps run in a gVisor sandbox.
     isocon.event-n50camp = {
-      dns = true;
       tcpPorts = [{ port = internalPort; ipv4 = false; ipv6 = true; }];
       # Mail goes out through mail.stapatum.dev with implicit TLS.
       outgoingTcpPorts = [{ port = 443; } { port = 465; }];

@@ -39,6 +39,7 @@ in
     # knot in a gVisor sandbox. The host forwards 53 on all of its addresses,
     # and the guest sees the real peers, which the ACL below relies on.
     isocon.knot = {
+      dns = false;
       tcpPorts = [{ port = 53; mode = "global"; ipv6 = true; }];
       udpPorts = [{ port = 53; mode = "global"; ipv6 = true; }];
       # Transfers and notifies between the servers, over the mesh first.

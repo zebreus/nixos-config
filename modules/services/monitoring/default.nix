@@ -36,6 +36,7 @@ in
     # Grafana, Prometheus and the OpenTelemetry Collector run in a gVisor
     # sandbox, which may only connect to the exporters' ports, on the mesh.
     isocon.monitoring = {
+      dns = false;
       tcpPorts = [
         { port = 2342; ipv6 = true; }
         # The collector, for the fleet (see the firewall below).

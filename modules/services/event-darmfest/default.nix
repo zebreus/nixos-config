@@ -68,7 +68,6 @@ in
 
     # The apps run in a gVisor sandbox.
     isocon.event-darmfest = {
-      dns = true;
       tcpPorts = [{ port = internalPort; ipv4 = false; ipv6 = true; }];
       # Mail goes out through mail.zebre.us, on this host, with implicit TLS.
       outgoingTcpPorts = [{ port = 443; } { port = 465; local = true; }];

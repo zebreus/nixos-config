@@ -15,6 +15,7 @@ in
     # ports of the guest and sends the guest's datagrams from them, so coturn
     # works as behind a NAT that maps ports 1:1.
     isocon.turn = {
+      dns = false;
       # 9641 is coturn's metrics exporter.
       tcpPorts = map (port: { inherit port; mode = "global"; ipv6 = true; }) [ 3478 9641 ];
       udpPorts = map (port: { inherit port; mode = "global"; ipv6 = true; }) [ 3478 "${toString relayPorts.from}-${toString relayPorts.to}" ];

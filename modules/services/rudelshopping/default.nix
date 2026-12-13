@@ -14,7 +14,6 @@ in
 
     # The server runs in a gVisor sandbox. It keeps no state.
     isocon.rudelshopping = {
-      dns = true;
       tcpPorts = [{ inherit port; }];
       credentials.stripe = config.age.secrets.rudelshopping_stripe_key.path;
       config.services.rudelshopping = {

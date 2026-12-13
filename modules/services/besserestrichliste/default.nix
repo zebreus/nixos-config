@@ -9,7 +9,6 @@ in
   config = lib.mkIf cfg.enable {
     # Temporary besserestrichliste deployment
     isocon.besserestrichliste = {
-      dns = true;
       tcpPorts = [{ inherit port; ipv6 = true; }];
       # The SQLite database, and npm's cache from the migrations at every start.
       # Backed up as a whole, so that a backup also gets SQLite's journal.

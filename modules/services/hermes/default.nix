@@ -17,7 +17,6 @@ in
       };
 
       isocon.hermes = {
-        dns = true;
         # hermes binds :: for IPv6 only.
         tcpPorts = [{ inherit port; mode = "global"; ipv4 = false; ipv6 = true; }];
         # Also to matrix.zebre.us on this host, and to the monitoring's OTLP

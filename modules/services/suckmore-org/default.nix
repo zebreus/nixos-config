@@ -33,7 +33,6 @@ in
 
   config = lib.mkIf cfg.enable {
     isocon.suckmore-org = {
-      dns = true;
       tcpPorts = [{
         port = 49321;
         ipv6 = true;

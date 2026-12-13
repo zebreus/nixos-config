@@ -46,8 +46,6 @@ in
 
     # Stalwart in a gVisor sandbox.
     isocon.mail = {
-      # Spamhaus and URIBL refuse queries that come through public resolvers.
-      dns = true;
       tcpPorts = map (port: { inherit port; mode = "global"; ipv6 = true; }) [ 25 465 993 ]
         ++ [{ port = httpPort; }];
       # SMTP to other servers, HTTPS for the spam filter's rules, Pyzor, and the

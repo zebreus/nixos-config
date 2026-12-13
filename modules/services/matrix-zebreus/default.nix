@@ -41,7 +41,6 @@ in
     # Synapse, its database and the nginx for element and synapse-admin run in
     # a gVisor sandbox. The host's nginx proxies to them over IPv6.
     isocon.matrix-zebreus = {
-      dns = true;
       tcpPorts = map (port: { inherit port; ipv4 = false; ipv6 = true; }) [ 18008 18009 18010 ];
       # Federation goes to whatever port the other server chooses, and to
       # wirs.ing on this host on 443.
