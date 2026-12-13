@@ -95,7 +95,7 @@ in
     isocon.event-n50camp = {
       tcpPorts = [{ port = internalPort; ipv4 = false; ipv6 = true; }];
       # Mail goes out through mail.stapatum.dev with implicit TLS.
-      outgoingTcpPorts = [{ port = 53; } { port = 443; } { port = 465; }];
+      outgoingTcpPorts = [{ port = 443; } { port = 465; }];
       persist = [
         # engelsystem's database
         { path = "/var/lib/mysql"; backup = true; }

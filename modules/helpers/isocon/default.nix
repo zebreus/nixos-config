@@ -89,8 +89,8 @@ in
         };
         tcpPorts = ports "TCP";
         udpPorts = ports "UDP";
-        outgoingTcpPorts = outgoingPorts "TCP" [{ port = 53; } { port = 443; }];
-        outgoingUdpPorts = outgoingPorts "UDP" [{ port = 53; }];
+        outgoingTcpPorts = outgoingPorts "TCP" [{ port = 443; }];
+        outgoingUdpPorts = outgoingPorts "UDP" [ ];
         persist = lib.mkOption {
           type = lib.types.listOf (lib.types.submodule ({ config, ... }: {
             options = {

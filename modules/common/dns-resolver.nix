@@ -4,7 +4,7 @@
     enable = true;
 
     settings.Resolve = {
-      DNS = "[::1]:54";
+      DNS = "127.0.0.2";
       DNSStubListener = true;
     };
   };
@@ -13,11 +13,12 @@
   services.pdns-recursor = {
     enable = true;
     dns = {
-      port = 54;
-      allowFrom = [
-        "127.0.0.0/8"
-        "::1/128"
-      ];
+      # For resolved, and for isocon's containers, whose DNS pasta forwards
+      # here (../helpers/isocon/network.nix). pasta only forwards to port 53,
+      # which isocon redirects to containers on 127.0.0.1 and ::1, and which
+      # resolved has on 127.0.0.53.
+      address = [ "127.0.0.2" ];
+      allowFrom = [ "127.0.0.0/8" ];
     };
     settings = {
       outgoing.source_address = [

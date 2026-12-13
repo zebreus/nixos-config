@@ -22,7 +22,6 @@ in
         # Also to matrix.zebre.us on this host, and to the monitoring's OTLP
         # receiver.
         outgoingTcpPorts = [
-          { port = 53; }
           { port = 443; local = true; }
           { port = 4318; local = true; internal = true; global = false; }
         ];

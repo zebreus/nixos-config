@@ -5,14 +5,15 @@ let
   hostStateVersion = config.system.stateVersion;
   inherit (import ./names.nix { inherit lib; }) machineId;
 
-  guestDefaults = name: { config, lib, ... }: {
+  guestDefaults = name: container: { config, lib, ... }: {
     nixpkgs.pkgs = pkgs;
     boot.isContainer = true;
     networking = {
       hostName = name;
       # eth0 is pasta's tap device (./network.nix); gVisor takes its address from there.
       useDHCP = false;
-      nameservers = lib.mkDefault [ "1.1.1.1" "9.9.9.9" "2606:4700:4700::1111" ];
+      # pasta forwards DNS there to the host's resolver (./network.nix).
+      nameservers = [ container.gateway4 ];
       # NixOS hands the nameservers to resolvconf in network-local-commands,
       # which needs CAP_NET_ADMIN, so the guest would get no nameservers.
       resolvconf.enable = false;
@@ -55,7 +56,7 @@ in
         default = (import "${modulesPath}/../lib/eval-config.nix" {
           system = null;
           inherit extraModules;
-          modules = [ (guestDefaults name) config.config ];
+          modules = [ (guestDefaults name config) config.config ];
         }).config.system.build.toplevel;
       };
     }));

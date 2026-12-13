@@ -48,16 +48,14 @@ in
     isocon.mail = {
       tcpPorts = map (port: { inherit port; mode = "global"; ipv6 = true; }) [ 25 465 993 ]
         ++ [{ port = httpPort; }];
-      # SMTP to other servers, HTTPS for the spam filter's rules, DNS for
-      # kresd, also to this host's own nameserver, Pyzor, and the monitoring's
-      # OTLP receiver.
+      # SMTP to other servers, HTTPS for the spam filter's rules, Pyzor, and the
+      # monitoring's OTLP receiver.
       outgoingTcpPorts = [
         { port = 25; }
         { port = 443; }
-        { port = 53; local = true; }
         { port = 4318; local = true; internal = true; global = false; }
       ];
-      outgoingUdpPorts = [{ port = 53; local = true; } { port = 24441; }];
+      outgoingUdpPorts = [{ port = 24441; }];
       # Paused while it's backed up, which its RocksDB recovers from.
       persist = [{ path = "/var/lib/stalwart"; backup = true; }];
       credentials = {
@@ -224,10 +222,6 @@ in
               '')
               accounts);
           };
-
-          # Spamhaus and URIBL refuse queries that come through public resolvers.
-          services.kresd.enable = true;
-          networking.nameservers = [ "127.0.0.1" ];
         };
     };
 

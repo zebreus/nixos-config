@@ -323,7 +323,7 @@ in
         { port = 9325; mode = "global"; ipv4 = false; ipv6 = true; }
       ];
       # The exchange's IPv6 LAN counts as public for pasta.
-      outgoingTcpPorts = [{ port = 179; internal = true; } { port = 53; } { port = 443; }];
+      outgoingTcpPorts = [{ port = 179; internal = true; } { port = 443; }];
       persist = [{ path = roaDir; }];
       maxMemory = 2;
     };

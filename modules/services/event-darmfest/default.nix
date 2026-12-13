@@ -70,7 +70,7 @@ in
     isocon.event-darmfest = {
       tcpPorts = [{ port = internalPort; ipv4 = false; ipv6 = true; }];
       # Mail goes out through mail.zebre.us, on this host, with implicit TLS.
-      outgoingTcpPorts = [{ port = 53; } { port = 443; } { port = 465; local = true; }];
+      outgoingTcpPorts = [{ port = 443; } { port = 465; local = true; }];
       persist = [
         # engelsystem's database
         { path = "/var/lib/mysql"; backup = true; }

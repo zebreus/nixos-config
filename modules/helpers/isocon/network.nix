@@ -7,11 +7,17 @@
 # the host itself and other containers (local), private, link-local and VPN
 # ranges (internal) or public addresses (global). The host forwards the
 # container's `tcpPorts` and `udpPorts` on loopback, or with mode global on all
-# of its addresses, for each of the port's IP versions, and nothing else.
+# of its addresses, for each of the port's IP versions, and nothing else. The
+# guest's DNS goes to its gateway, which pasta forwards to the host's resolver,
+# so names resolve as on the host, dn42's too, and DNS blocklists see the
+# host's address instead of a public resolver's.
 { config, lib, pkgs, ... }:
 let
   cfg = config.isocon;
   inherit (import ./names.nix { inherit lib; }) unit networkUnit networkDir holder uidBase units networkUnits;
+
+  # pdns-recursor (../../common/dns-resolver.nix).
+  hostResolver = "127.0.0.2";
 
   # pasta runs unprivileged in the container's user namespace, so it can't bind
   # ports below 1024. It listens on 30000 + port for them instead, and the
@@ -70,7 +76,8 @@ let
       --userns /proc/$pid/ns/user --netns /proc/$pid/ns/net \
       --config-net --ns-ifname eth0 \
       --address ${container.address4} --netmask 24 --gateway ${container.gateway4} \
-      --address ${container.address6} --gateway ${container.gateway6} --no-map-gw --dns none \
+      --address ${container.address6} --gateway ${container.gateway6} --no-map-gw \
+      --dns-forward ${container.gateway4} --dns-host ${hostResolver} \
       --no-dhcp --no-dhcpv6 --no-ra --no-splice \
       ${forwardedPorts "tcp" container.tcpPorts} ${forwardedPorts "udp" container.udpPorts} \
       --tcp-ns none --udp-ns none
@@ -185,6 +192,7 @@ in
           # has already changed it for other containers' ports below 1024.
           type filter hook output priority filter; policy accept;
           meta skuid @containers ct state established,related accept
+          meta skuid @containers ip daddr ${hostResolver} meta l4proto { tcp, udp } th dport 53 accept
           meta skuid . meta l4proto . ct original proto-dst @outgoing-local fib daddr type local accept
           meta skuid @containers fib daddr type local drop
           meta skuid . meta l4proto . ct original proto-dst @outgoing-internal ip daddr @private4 accept
