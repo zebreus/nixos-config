@@ -138,6 +138,8 @@ let
               };
               Certificate = {
                 reconcile = true;
+                # By its file, not by the names in the certificate.
+                match = [ "certificate" ];
                 objects.certificate = {
                   certificate = file "tls_cert";
                   privateKey = file "tls_key";
@@ -208,9 +210,9 @@ let
             accounts=$(stalwart-cli query Account --fields id,emailAddress,credentials --json)
           '' + lib.concatStrings (lib.mapAttrsToList
             (address: account: ''
-              id=$(jq -r --arg address ${address} 'select(.emailAddress == $address and (.credentials // []) == []) | .id' <<< "$accounts")
+              id=$(jq -r --arg address ${address} 'select(.emailAddress == $address and (.credentials | length) == 0) | .id' <<< "$accounts")
               if [ -n "$id" ]; then
-                jq -n --rawfile hash "$CREDENTIALS_DIRECTORY/${account.passwordHash}" '{ credentials: [{ "@type": "Password", secret: ($hash | rtrimstr("\n")) }] }' \
+                jq -n --rawfile hash "$CREDENTIALS_DIRECTORY/${account.passwordHash}" '{ credentials: { "0": { "@type": "Password", secret: ($hash | rtrimstr("\n")) } } }' \
                   | stalwart-cli update Account "$id" --stdin
               fi
             '')
