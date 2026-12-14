@@ -126,6 +126,9 @@ in
           locations = {
             "= /.well-known/matrix/server".extraConfig = mkWellKnown serverConfig;
             "= /.well-known/matrix/client".extraConfig = mkWellKnown clientConfig;
+            # Where CalDAV and CardDAV clients look for the mail server (RFC 6764).
+            "= /.well-known/caldav".return = "301 https://mail.${config.meta.services.mail.baseDomain}/.well-known/caldav";
+            "= /.well-known/carddav".return = "301 https://mail.${config.meta.services.mail.baseDomain}/.well-known/carddav";
             "/.well-known".extraConfig = ''
               try_files $uri $uri/ =404;
             '';
