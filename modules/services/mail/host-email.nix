@@ -7,9 +7,6 @@
   # We want to send emails with our fqdn. Some programs (neomutt) read it from /etc/mailname
   environment.etc."mailname".text = lib.mkForce "${config.networking.fqdnOrHostName}";
 
-  # Disable postfix sendmail
-  services.postfix.setSendmail = lib.mkForce false;
-
   # Enable msmtp globally
   programs.msmtp = {
     enable = true;

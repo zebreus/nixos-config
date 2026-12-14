@@ -8,7 +8,6 @@
       DNSStubListener = true;
     };
   };
-  networking.resolvconf.useLocalResolver = true;
 
   services.pdns-recursor = {
     enable = true;
