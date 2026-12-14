@@ -125,8 +125,20 @@ in
                 # Trash and junk stay until they're deleted, as before.
                 DataRetention.expungeTrashAfter = null;
                 Metrics.openTelemetry = variant "Http" { url = "http://[${monitoring.antibuildingIp6}]:4318"; };
+                # The rules from nixpkgs instead of GitHub's latest, which
+                # stalwart-provision-finish loads.
+                SpamSettings.spamFilterRulesUrl = "file://${config.services.stalwart.package.spam-filter}/spam-filter-rules.json.gz";
               };
               objects = {
+                # The web interface from nixpkgs instead of GitHub's latest.
+                Application = {
+                  match = [ "description" ];
+                  objects.webui = {
+                    description = "Stalwart Web Interface";
+                    resourceUrl = "file://${config.services.stalwart.package.webui}/webui.zip";
+                    urlPrefix = [ "/admin" "/account" ];
+                  };
+                };
                 NetworkListener = {
                   reconcile = true;
                   match = [ "name" ];
@@ -189,11 +201,12 @@ in
           };
 
           # What the provisioning leaves: loading the certificate, which
-          # reloading the settings doesn't, and the first password of accounts
-          # without credentials, which it just created. Later ones, set by the
-          # users, stay.
+          # reloading the settings doesn't, the spam filter's rules, which
+          # Stalwart only loads by itself when it has none, and the first
+          # password of accounts without credentials, which it just created.
+          # Later ones, set by the users, stay.
           systemd.services.stalwart-provision-finish = {
-            description = "Stalwart's certificate and first passwords";
+            description = "Stalwart's certificate, spam filter rules and first passwords";
             wantedBy = [ "multi-user.target" ];
             after = [ "stalwart-provision.service" ];
             requires = [ "stalwart-provision.service" ];
@@ -211,6 +224,7 @@ in
               STALWART_PASSWORD=$(systemd-creds cat admin)
               export STALWART_PASSWORD
               stalwart-cli create Action/ReloadTlsCertificates
+              stalwart-cli create Task/SpamFilterMaintenance --field maintenanceType=updateRules
               accounts=$(stalwart-cli query Account --fields id,emailAddress,credentials --json)
             '' + lib.concatStrings (lib.mapAttrsToList
               (address: account: ''
