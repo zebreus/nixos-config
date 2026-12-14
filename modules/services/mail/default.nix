@@ -269,6 +269,7 @@ in
 
   # host-email.nix runs on every machine: its account on the mail server.
   imports = [
+    ./dashboard.nix
     ./dns.nix
     ./host-email.nix
   ];

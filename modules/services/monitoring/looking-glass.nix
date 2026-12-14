@@ -4,6 +4,7 @@
 # variables, so every machine gets a row of its own.
 { config, lib, ... }:
 let
+  inherit (import ./dashboard.nix { inherit lib; }) prometheus query graph dashboard;
   inherit (config.meta) ipv4Prefix ipv6Prefix;
   domain = "lg.${config.meta.infraDomain}";
   # Grafana shares the dashboard at /public-dashboards/<token>. It takes any
@@ -27,8 +28,6 @@ let
     (name: peering: map (session: ''label_replace(vector(${peering.asNumber}), "name", "${session}", "", "")'') (sessionNames name peering))
     peerings));
 
-  prometheus = { type = "prometheus"; uid = "prometheus"; };
-  query = expr: legendFormat: { datasource = prometheus; inherit expr legendFormat; range = true; };
   upMappings = [{
     type = "value";
     options = {
@@ -38,20 +37,6 @@ let
   }];
 
   text = content: { type = "text"; options = { mode = "markdown"; inherit content; }; };
-
-  graph = title: unit: targets: {
-    type = "timeseries";
-    inherit title;
-    targets = lib.imap0 (i: target: target // { refId = lib.elemAt lib.upperChars i; }) targets;
-    fieldConfig = {
-      defaults = { inherit unit; custom.fillOpacity = 10; };
-      overrides = [ ];
-    };
-    options = {
-      legend = { showLegend = true; displayMode = "list"; placement = "bottom"; };
-      tooltip.mode = "multi";
-    };
-  };
 
   timeline = title: expr: legend: {
     type = "state-timeline";
@@ -171,44 +156,10 @@ let
     (timeline "Machines reachable" ''up{job="bird", machine!=""}'' "{{machine}}" // { w = 12; h = 8; })
   ] ++ map machineRow config.meta.managedMachines;
 
-  # Places the panels left to right on Grafana's 24 columns, wrapping where one
-  # doesn't fit, and numbers them: shared dashboards fetch a panel's data by
-  # its id. A row starts on a new line and holds its panels, collapsed.
-  place = state: panel:
-    if panel.type == "row" then
-      let
-        y = state.bottom;
-        inner = lib.foldl' place { id = state.id + 1; x = 0; y = y + 1; bottom = y + 1; panels = [ ]; } panel.panels;
-      in
-      {
-        inherit (inner) id;
-        x = 0;
-        y = y + 1;
-        bottom = y + 1;
-        panels = state.panels ++ [ (panel // { id = state.id; collapsed = true; gridPos = { x = 0; inherit y; w = 24; h = 1; }; inherit (inner) panels; }) ];
-      }
-    else
-      let
-        wraps = state.x + panel.w > 24;
-        x = if wraps then 0 else state.x;
-        y = if wraps then state.bottom else state.y;
-      in
-      {
-        id = state.id + 1;
-        x = x + panel.w;
-        inherit y;
-        bottom = lib.max state.bottom (y + panel.h);
-        panels = state.panels ++ [ (removeAttrs panel [ "w" "h" ] // { id = state.id; gridPos = { inherit x y; inherit (panel) w h; }; }) ];
-      };
-
-  dashboard = {
+  lookingGlass = dashboard {
     uid = "looking-glass";
     title = "Looking glass";
-    editable = false;
-    schemaVersion = 41;
-    time = { from = "now-24h"; to = "now"; };
-    refresh = "1m";
-    panels = (lib.foldl' place { id = 1; x = 0; y = 0; bottom = 0; panels = [ ]; } panels).panels;
+    inherit panels;
   };
 in
 {
@@ -216,7 +167,7 @@ in
     isocon.monitoring.config = { config, pkgs, ... }: {
       services.grafana.provision.dashboards.settings.providers = [{
         name = "Looking glass";
-        options.path = pkgs.writeTextDir "looking-glass.json" (builtins.toJSON dashboard);
+        options.path = pkgs.writeTextDir "looking-glass.json" (builtins.toJSON lookingGlass);
       }];
 
       # Shares the dashboard once Grafana has provisioned it.
@@ -231,7 +182,7 @@ in
           TimeoutStartSec = "5min";
         };
         script = ''
-          api=http://localhost:${toString config.services.grafana.settings.server.http_port}/api/dashboards/uid/${dashboard.uid}/public-dashboards
+          api=http://localhost:${toString config.services.grafana.settings.server.http_port}/api/dashboards/uid/${lookingGlass.uid}/public-dashboards
           auth="${config.services.grafana.settings.security.admin_user}:$(< "$CREDENTIALS_DIRECTORY/admin_password")"
           until curl -sfu "$auth" "$api" | grep -q ${token} ||
             curl -sfu "$auth" -H 'Content-Type: application/json' -d '${builtins.toJSON { accessToken = token; isEnabled = true; timeSelectionEnabled = true; share = "public"; }}' "$api" > /dev/null; do
