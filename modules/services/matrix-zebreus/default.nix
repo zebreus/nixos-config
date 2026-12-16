@@ -29,8 +29,8 @@ let
     ];
   };
   # My Signal and WhatsApp chats, bridged to @inbox alone, so they don't show
-  # up in my own account. Hermes reads them there, through ./inbox, which also
-  # links them.
+  # up in my own account. Hermes reads them there, through ./inbox.nix, which
+  # also links them.
   bridges = {
     signal = 29328;
     whatsapp = 29318;
@@ -57,7 +57,7 @@ let
       };
       # The rooms stay on this server.
       matrix.federate_rooms = false;
-      # A new one at each start, which nobody needs: ./inbox logs in to the
+      # A new one at each start, which nobody needs: ./inbox.nix logs in to the
       # provisioning API with @inbox's Matrix token.
       provisioning.shared_secret = "generate";
       # All that the network hands out, at once: Synapse can't take older
@@ -78,7 +78,7 @@ let
   };
 in
 {
-  imports = [ ./dns.nix ./inbox ];
+  imports = [ ./dns.nix (import ./inbox.nix bridges) ];
 
   config = mkIf cfg.enable {
     age.secrets = {
@@ -231,7 +231,7 @@ in
           } // mapAttrs'
             (name: port: nameValuePair "/_matrix/provision/${name}/" {
               proxyPass = "http://127.0.0.1:${toString port}/_matrix/provision/";
-              # For ./inbox, whose connections come from this host's addresses.
+              # For ./inbox.nix, whose connections come from this host's addresses.
               # It waits for the next step of a login, like a scanned QR code,
               # for minutes.
               extraConfig = ''

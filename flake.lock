@@ -73,6 +73,21 @@
         "type": "github"
       }
     },
+    "crane_2": {
+      "locked": {
+        "lastModified": 1781825982,
+        "narHash": "sha256-SlXKwIRIhrOSAcTjCB3ftPLzJWZStQIPS7J1FlZPnKk=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "469fd08d0bcf6926321fa973c6777fbc87785dd7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
     "darmfest2000": {
       "inputs": {
         "nixpkgs": [
@@ -399,9 +414,30 @@
         "type": "github"
       }
     },
-    "lanzaboote": {
+    "inbox": {
       "inputs": {
         "crane": "crane",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797460817,
+        "narHash": "sha256-EOYp1HkX9zihvyiztsS9hj3ir73HKNlA4r4oTN9KpNg=",
+        "owner": "zebreus",
+        "repo": "inbox",
+        "rev": "da6c1ef750f7cef3521dc09c1aff427f7638c9ea",
+        "type": "github"
+      },
+      "original": {
+        "owner": "zebreus",
+        "repo": "inbox",
+        "type": "github"
+      }
+    },
+    "lanzaboote": {
+      "inputs": {
+        "crane": "crane_2",
         "nixpkgs": [
           "nixpkgs"
         ],
@@ -617,6 +653,7 @@
         "gulasch-site": "gulasch-site",
         "hermes-agent": "hermes-agent",
         "home-manager": "home-manager",
+        "inbox": "inbox",
         "lanzaboote": "lanzaboote",
         "n50-camp": "n50-camp",
         "nixos-wallpaper": "nixos-wallpaper",

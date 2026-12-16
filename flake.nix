@@ -72,6 +72,10 @@
       # Not our nixpkgs: its packages patch patchelf for the version in its own.
       inputs.home-manager.follows = "home-manager";
     };
+    inbox = {
+      url = "github:zebreus/inbox";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -93,10 +97,12 @@
     , rudelshopping
     , air-nix
     , hermes-agent
+    , inbox
     , ...
     }:
     let
       overlays = [
+        inbox.overlays.default
         (
           final: prev:
             {
@@ -150,6 +156,7 @@
             n50-camp.nixosModules.default
             darmfest2000.nixosModules.default
             hermes-agent.nixosModules.default
+            inbox.nixosModules.default
           ];
           commonModules = [
             { age.secretsPath = ./secrets; }

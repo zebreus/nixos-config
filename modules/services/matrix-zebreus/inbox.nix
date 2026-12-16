@@ -1,10 +1,11 @@
-# Reads the chats that the bridges deliver to @inbox (../default.nix) for
-# Hermes, and links Signal and WhatsApp on a web page.
-{ config, lib, pkgs, ... }:
+# Archives the chats that the bridges deliver to @inbox (./default.nix) for
+# Hermes, and links Signal and WhatsApp on a web page: github:zebreus/inbox.
+# Takes the bridges, by name.
+bridges:
+{ config, lib, ... }:
 let
   cfg = config.meta.self.matrixZebreus;
   port = 18011;
-  inbox = pkgs.callPackage ./package.nix { };
 in
 {
   config = lib.mkIf cfg.enable {
@@ -23,34 +24,17 @@ in
       credentials = {
         password = config.age.secrets.matrix-zebreus_inbox_password.path;
         token = config.age.secrets.matrix-zebreus_inbox_token.path;
-        login = config.age.secrets.matrix-zebreus_inbox_login_hash.path;
+        page-password-hash = config.age.secrets.matrix-zebreus_inbox_login_hash.path;
       };
-      config = {
-        users.users.inbox = {
-          isSystemUser = true;
-          group = "inbox";
-        };
-        users.groups.inbox = { };
-        systemd.services.inbox = {
-          wantedBy = [ "multi-user.target" ];
-          wants = [ "network-online.target" ];
-          after = [ "network-online.target" ];
-          environment = {
-            INBOX_HOMESERVER = "https://matrix.${cfg.baseDomain}";
-            INBOX_USER = "@inbox:${cfg.baseDomain}";
-            INBOX_LISTEN = "[::]:${toString port}";
-          };
-          serviceConfig = {
-            ExecStart = lib.getExe inbox;
-            User = "inbox";
-            # Its Matrix session, keys and the chats.
-            StateDirectory = "inbox";
-            StateDirectoryMode = "0700";
-            LoadCredential = [ "password" "login" ];
-            EnvironmentFile = "/run/credentials/@system/token";
-            Restart = "always";
-          };
-        };
+      config.services.inbox = {
+        enable = true;
+        homeserver = "https://matrix.${cfg.baseDomain}";
+        userId = "@inbox:${cfg.baseDomain}";
+        listen = "[::]:${toString port}";
+        bridges = lib.mapAttrs (name: _: "https://matrix.${cfg.baseDomain}/_matrix/provision/${name}") bridges;
+        passwordFile = "/run/credentials/@system/password";
+        pagePasswordHashFile = "/run/credentials/@system/page-password-hash";
+        environmentFile = "/run/credentials/@system/token";
       };
     };
 

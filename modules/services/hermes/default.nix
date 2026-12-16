@@ -142,13 +142,11 @@ in
             # new message. Without the lines in between, the default would wait
             # for them within the turn.
             settings.delegation.gateway_mode = "background";
-            # SOUL.md: Hermes' default, and when to delegate. The inbox skill
-            # reads my Signal and WhatsApp chats (../matrix-zebreus/inbox).
-            hermesHomeFiles = {
-              "SOUL.md" = ./SOUL.md;
-              "skills/productivity/inbox/SKILL.md" = ./inbox/SKILL.md;
-              "skills/productivity/inbox/scripts/inbox.py" = ./inbox/scripts/inbox.py;
-            } // googleSkill;
+            # SOUL.md: Hermes' default, and when to delegate.
+            hermesHomeFiles = { "SOUL.md" = ./SOUL.md; } // googleSkill;
+            # The skill that reads my Signal and WhatsApp chats
+            # (../matrix-zebreus/inbox.nix), read-only from its package.
+            settings.skills.external_dirs = [ "${pkgs.inbox-hermes-skill}" ];
             # The gateway's health metrics. Not yet the lifecycle events and
             # warnings: the monitoring has no store for traces and logs. The
             # install ID becomes the instance; Hermes can't save the one it
@@ -172,6 +170,8 @@ in
               MATRIX_ALLOWED_USERS = "@zebreus:zebre.us";
               # My DM with it, where cron jobs report.
               MATRIX_HOME_ROOM = "!v0-e27cIsAqRgQ_83D3uw3UdPCdjnctLFCdnGdqhXdo";
+              # For the inbox skill, with INBOX_TOKEN from the credential inbox.
+              INBOX_URL = "https://inbox.zebre.us";
             };
             # What the desktop application connects to.
             backend = {
@@ -185,6 +185,8 @@ in
           # For cron jobs that survive restarts, but a user's systemd can't
           # start in the guest: PAM needs the setuid unix_chkpwd.
           users.users.hermes.linger = false;
+          # Hermes' clock, and the times that the inbox skill shows, are mine.
+          time.timeZone = "Europe/Berlin";
           systemd.services = lib.genAttrs [ "hermes-agent" "hermes-backend" ] (_: {
             serviceConfig = {
               EnvironmentFile = map (name: "/run/credentials/@system/${name}") [ "environment" "matrix" "inbox" ];
