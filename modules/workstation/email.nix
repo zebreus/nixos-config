@@ -31,11 +31,6 @@
         inherit (config.users.users.lennart) group;
         mode = "0400";
       };
-      gmail_oauth2_token = {
-        owner = "lennart";
-        inherit (config.users.users.lennart) group;
-        mode = "0400";
-      };
     };
 
     home-manager.users = {
@@ -78,14 +73,6 @@
                 attributes = {
                   "xdg:schema" = "org.gnome.OnlineAccounts";
                   "goa-identity" = "imap_smtp:gen0:host_imap_smtp";
-                };
-              }
-              {
-                label = "GOA google credentials for identity gmail_google";
-                secretCommand = "cat ${config.age.secrets.gmail_oauth2_token.path}";
-                attributes = {
-                  "xdg:schema" = "org.gnome.OnlineAccounts";
-                  "goa-identity" = "google:gen11:gmail_google";
                 };
               }
             ];

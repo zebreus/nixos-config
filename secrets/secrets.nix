@@ -102,7 +102,6 @@ with import ./public-keys.nix;
   "lennart_mail_passwordhash".publicKeys = [ recovery ] ++ mailServers;
   "lennart_mail_password".publicKeys = [ recovery ] ++ workstations;
   "gmail_password".publicKeys = [ recovery ] ++ workstations;
-  "gmail_oauth2_token".publicKeys = [ recovery ] ++ workstations;
   # n50.lat mailboxes. himmel is also used server-side by the n50 camp services.
   "n50_himmel_mail_password".publicKeys = [ recovery kashenblade blanderdash sempriaq ] ++ workstations;
   "n50_camp_mail_password".publicKeys = [ recovery ] ++ workstations;
