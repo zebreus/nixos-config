@@ -76,6 +76,10 @@
       url = "github:zebreus/inbox";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    maki = {
+      url = "github:tontinton/maki/v0.7.4";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -98,6 +102,7 @@
     , air-nix
     , hermes-agent
     , inbox
+    , maki
     , ...
     }:
     let
@@ -114,6 +119,7 @@
               hermes-agent = hermes-agent.packages.${prev.stdenv.hostPlatform.system}.default;
               # Its skills are only in its source.
               hermes-agent-source = hermes-agent.outPath;
+              maki = maki.packages.${prev.stdenv.hostPlatform.system}.default;
             }
         )
       ];
