@@ -57,6 +57,14 @@
                 };
               }
               {
+                label = "GOA webdav credentials for identity lennart_webdav";
+                secretCommand = "(password=\"$(${lib.concatStringsSep " " hmConfig.accounts.email.accounts.lennart.passwordCommand})\" ; echo -n \"{'password': <'$password'>}\")";
+                attributes = {
+                  "xdg:schema" = "org.gnome.OnlineAccounts";
+                  "goa-identity" = "webdav:gen0:lennart_webdav";
+                };
+              }
+              {
                 label = "GOA imap_smtp credentials for identity himmel_imap_smtp";
                 secretCommand = "(password=\"$(${lib.concatStringsSep " " hmConfig.accounts.email.accounts.himmel.passwordCommand})\" ; echo -n \"{'imap-password': <'$password'>, 'smtp-password': <'$password'>}\")";
                 attributes = {
@@ -83,6 +91,18 @@
             ];
           };
 
+          # The calendars and address books of lennart@zebre.us on the mail server.
+          services.gnome-online-accounts.accounts.lennart_webdav = {
+            Provider = "webdav";
+            Identity = "lennart@zebre.us";
+            PresentationIdentity = "lennart@zebre.us";
+            CalDavUri = "https://mail.zebre.us/.well-known/caldav";
+            CardDavUri = "https://mail.zebre.us/.well-known/carddav";
+            CalendarEnabled = true;
+            ContactsEnabled = true;
+            FilesEnabled = false;
+          };
+
           programs.thunderbird = {
             enable = true;
             profiles.lennart = {
@@ -93,7 +113,7 @@
             host = {
               primary = lib.mkForce false;
               thunderbird.enable = true;
-              # gnome-online-accounts.enable = true;
+              gnome-online-accounts.enable = true;
             };
             lennart = {
               primary = true;
@@ -116,7 +136,7 @@
               };
               thunderbird.enable = true;
               msmtp.enable = true;
-              # gnome-online-accounts.enable = true;
+              gnome-online-accounts.enable = true;
             };
             himmel = {
               address = "himmel@darmfest.de";
@@ -138,7 +158,7 @@
               };
               thunderbird.enable = true;
               msmtp.enable = true;
-              # gnome-online-accounts.enable = true;
+              gnome-online-accounts.enable = true;
             };
             himmelN50 = {
               address = "himmel@n50.lat";
@@ -227,10 +247,10 @@
               };
               thunderbird.enable = true;
               msmtp.enable = true;
-              # gnome-online-accounts = {
-              #   enable = true;
-              #   provider = "google";
-              # };
+              gnome-online-accounts = {
+                enable = true;
+                provider = "google";
+              };
             };
           };
         };

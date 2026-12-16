@@ -21,6 +21,11 @@
       url = "github:0x57e11a/nixpkgs/08a36c119ac8efd245bcca35d6955d83b5cabf3c";
       flake = false;
     };
+    gnome-online-accounts-config = {
+      url = "github:zebreus/gnome-online-accounts-config";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
     nixos-wallpaper = {
       url = "github:zebreus/nixos-dark-wallpaper";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -76,6 +81,7 @@
     , disko
     , geheimnix
     , stalwart-module
+    , gnome-online-accounts-config
     , nixos-wallpaper
     , besserestrichliste
     , lanzaboote
@@ -129,6 +135,7 @@
             geheimnix.nixosModules.default
             overlayNixpkgs
             home-manager.nixosModules.home-manager
+            gnome-online-accounts-config.nixosModules.default
             {
               disabledModules = [ "services/mail/stalwart.nix" ];
               imports = map (file: "${stalwart-module}/nixos/modules/services/mail/stalwart/${file}") [ "default.nix" "provision.nix" ];
