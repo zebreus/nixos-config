@@ -148,6 +148,12 @@ in
                 }
               ];
               max_upload_size = "500M";
+              # Deleted and disappeared messages stay in the database, where
+              # admins can still read them (MSC2815): the inbox reads those
+              # that were gone before it saw them. Forever would be null, but
+              # the module drops nulls.
+              redaction_retention_period = "1000y";
+              experimental_features.msc2815_enabled = true;
 
               turn_uris = [ "turn:turn.${config.meta.services.turn.baseDomain}:3478?transport=udp" "turn:turn.${config.meta.services.turn.baseDomain}:3478?transport=tcp" ];
               turn_shared_secret_path = "/run/credentials/matrix-synapse.service/turn";

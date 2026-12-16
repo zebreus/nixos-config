@@ -22,7 +22,9 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-use matrix_sdk::{Client, authentication::matrix::MatrixSession, config::SyncSettings};
+use matrix_sdk::{
+    Client, authentication::matrix::MatrixSession, config::SyncSettings, ruma::OwnedRoomId,
+};
 
 /// Matrix ids of the bridges' users start with the bridge's name.
 const BRIDGES: [&str; 2] = ["whatsapp", "signal"];
@@ -30,6 +32,8 @@ const BRIDGES: [&str; 2] = ["whatsapp", "signal"];
 struct App {
     client: Client,
     archive: Mutex<rusqlite::Connection>,
+    /// The chats with events that the archive couldn't store or decrypt yet.
+    behind: Mutex<HashSet<OwnedRoomId>>,
     http: reqwest::Client,
     /// What lets Hermes read.
     token: String,
@@ -96,11 +100,11 @@ async fn main() -> anyhow::Result<()> {
         }
         Err(error) => return Err(error.into()),
     }
-    client.add_event_handler(archive::accept_bridge_invites);
 
     let app = Shared::new(App {
         client: client.clone(),
         archive: Mutex::new(archive::open(&state.join("archive.sqlite"))?),
+        behind: Mutex::default(),
         http: reqwest::Client::new(),
         token: var("INBOX_TOKEN")?,
         login_hash: fs::read_to_string(credentials.join("login"))?
@@ -113,6 +117,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/chats", get(chats::list))
         .route("/chats/{id}/messages", get(chats::messages))
         .route("/search", get(chats::search))
+        .route("/files/{id}", get(chats::file))
         .layer(middleware::from_fn_with_state(app.clone(), authorize));
     let routes = Router::new()
         .route("/", get(bridges::page))

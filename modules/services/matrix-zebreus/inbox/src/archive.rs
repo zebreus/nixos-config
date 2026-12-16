@@ -1,48 +1,59 @@
-//! Every message that reaches me stays. When a bridge deletes a message or a
-//! whole chat in Matrix, the archive only marks it.
+//! Every event that reaches me stays, decrypted as soon as I can. When a bridge
+//! deletes a message or a whole chat in Matrix, the archive only marks it.
 
 use std::path::Path;
 
+use anyhow::Context;
 use matrix_sdk::{
-    Client, LoopCtrl, Room, RoomState,
+    LoopCtrl, Room, RoomState,
+    deserialized_responses::TimelineEvent,
     room::MessagesOptions,
-    ruma::{
-        OwnedUserId, UserId,
-        events::room::member::{MembershipState, StrippedRoomMemberEvent},
-        uint,
-    },
+    ruma::{EventId, OwnedEventId, OwnedUserId, UserId, serde::Raw, uint},
     sync::SyncResponse,
 };
 use rusqlite::{Connection, params};
-use serde::Deserialize;
+use serde::{Deserialize, de::IgnoredAny};
 
 use crate::{App, BRIDGES, Shared};
 
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     let db = Connection::open(path)?;
     db.execute_batch(
-        "PRAGMA journal_mode = WAL;
+        r#"PRAGMA journal_mode = WAL;
         CREATE TABLE IF NOT EXISTS chats (
             id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
             network TEXT,
             deleted INTEGER NOT NULL
         );
-        CREATE TABLE IF NOT EXISTS messages (
-            id TEXT PRIMARY KEY,
+        CREATE TABLE IF NOT EXISTS events (
             chat TEXT NOT NULL REFERENCES chats,
+            -- The sender's name then.
             sender TEXT NOT NULL,
-            time INTEGER NOT NULL,
-            kind TEXT NOT NULL,
-            body TEXT NOT NULL,
-            -- deleted or disappeared
-            gone TEXT,
-            -- the message that this edit replaces
-            replaces TEXT
+            -- As the homeserver hands it out, decrypted.
+            json TEXT NOT NULL,
+            -- The rest is from the JSON, for queries.
+            id TEXT NOT NULL AS (json ->> 'event_id') STORED,
+            type TEXT NOT NULL AS (json ->> 'type') STORED,
+            state_key TEXT AS (json ->> 'state_key') STORED,
+            time INTEGER NOT NULL AS (json ->> 'origin_server_ts') STORED,
+            -- What an edit, reaction, vote or redaction is about.
+            target TEXT AS (coalesce(
+                json ->> '$.content."m.relates_to".event_id',
+                json ->> 'redacts',
+                json ->> '$.content.redacts'
+            )) STORED,
+            relation TEXT AS (json ->> '$.content."m.relates_to".rel_type') STORED,
+            -- What search looks at, as of this version of a message.
+            text TEXT AS (concat_ws(' ',
+                coalesce(json ->> '$.content."m.new_content".body', json ->> '$.content.body'),
+                coalesce(json ->> '$.content."m.new_content".filename', json ->> '$.content.filename')
+            )) STORED
         );
-        CREATE INDEX IF NOT EXISTS messages_by_chat ON messages (chat, time);
-        CREATE INDEX IF NOT EXISTS messages_by_time ON messages (time);
-        CREATE INDEX IF NOT EXISTS edits ON messages (replaces);",
+        CREATE UNIQUE INDEX IF NOT EXISTS events_by_id ON events (id);
+        CREATE INDEX IF NOT EXISTS events_by_chat ON events (chat, time);
+        CREATE INDEX IF NOT EXISTS events_by_time ON events (time);
+        CREATE INDEX IF NOT EXISTS events_by_target ON events (target);"#,
     )?;
     Ok(db)
 }
@@ -58,22 +69,6 @@ fn network(user: &UserId, own: &UserId) -> Option<&'static str> {
         .flatten()
 }
 
-/// The bridges invite me to each chat.
-pub async fn accept_bridge_invites(event: StrippedRoomMemberEvent, room: Room, client: Client) {
-    let Some(own) = client.user_id() else { return };
-    if event.content.membership == MembershipState::Invite
-        && event.state_key == own
-        && network(&event.sender, own).is_some()
-    {
-        // Joins can take a while, and the sync waits for its handlers.
-        tokio::spawn(async move {
-            if let Err(error) = room.join().await {
-                tracing::warn!("couldn't join {}: {error}", room.room_id());
-            }
-        });
-    }
-}
-
 /// Whatever came while I was down.
 pub async fn archive_all(app: Shared) {
     for room in app.client.rooms() {
@@ -81,16 +76,22 @@ pub async fn archive_all(app: Shared) {
     }
 }
 
-/// The chats that got events.
+/// The chats that got events or invited me, and those that I couldn't archive
+/// completely before.
 pub async fn synced(app: Shared, response: SyncResponse) -> LoopCtrl {
     let rooms = response.rooms;
     let joined = rooms.joined.iter().map(|(id, room)| (id, &room.timeline));
     let left = rooms.left.iter().map(|(id, room)| (id, &room.timeline));
-    for (id, _) in joined
-        .chain(left)
-        .filter(|(_, timeline)| !timeline.events.is_empty())
-    {
-        if let Some(room) = app.client.get_room(id) {
+    let mut ids = app.behind.lock().unwrap().clone();
+    ids.extend(
+        joined
+            .chain(left)
+            .filter(|(_, timeline)| !timeline.events.is_empty())
+            .map(|(id, _)| id.clone()),
+    );
+    ids.extend(rooms.invited.into_keys());
+    for id in ids {
+        if let Some(room) = app.client.get_room(&id) {
             archive(&app, &room).await;
         }
     }
@@ -98,82 +99,50 @@ pub async fn synced(app: Shared, response: SyncResponse) -> LoopCtrl {
 }
 
 async fn archive(app: &App, room: &Room) {
-    if let Err(error) = catch_up(app, room).await {
+    let complete = catch_up(app, room).await.unwrap_or_else(|error| {
         tracing::warn!("couldn't archive {}: {error:#}", room.room_id());
+        false
+    });
+    let mut behind = app.behind.lock().unwrap();
+    if complete {
+        behind.remove(room.room_id());
+    } else {
+        behind.insert(room.room_id().to_owned());
     }
 }
 
-/// An event as the homeserver hands it out.
 #[derive(Deserialize)]
 struct Event {
-    event_id: String,
-    #[serde(rename = "type")]
-    kind: String,
+    event_id: OwnedEventId,
     sender: OwnedUserId,
-    origin_server_ts: u64,
-    content: Content,
-    /// What a redaction removes, before room version 11.
-    redacts: Option<String>,
     #[serde(default)]
     unsigned: Unsigned,
 }
 
-#[derive(Deserialize)]
-struct Content {
-    msgtype: Option<String>,
-    body: Option<String>,
-    redacts: Option<String>,
-    reason: Option<String>,
-    #[serde(rename = "m.relates_to")]
-    relates_to: Option<Relation>,
-    /// What an edit changes the message to.
-    #[serde(rename = "m.new_content")]
-    new_content: Option<Box<Content>>,
-}
-
-#[derive(Deserialize)]
-struct Relation {
-    rel_type: Option<String>,
-    event_id: Option<String>,
-}
-
 #[derive(Default, Deserialize)]
 struct Unsigned {
-    /// The redaction, if the message was gone before I saw it.
-    redacted_because: Option<Box<Event>>,
-}
-
-impl Event {
-    /// The message that an edit replaces, and the edited message. Otherwise
-    /// the message itself.
-    fn edit(&self) -> (Option<&str>, &Content) {
-        match (&self.content.relates_to, &self.content.new_content) {
-            (Some(relation), Some(new)) if relation.rel_type.as_deref() == Some("m.replace") => {
-                (relation.event_id.as_deref(), new)
-            }
-            _ => (None, &self.content),
-        }
-    }
-
-    /// How a redaction tells the message went.
-    fn gone(&self) -> &'static str {
-        if self.content.reason.as_deref() == Some("Message disappeared") {
-            "disappeared"
-        } else {
-            "deleted"
-        }
-    }
+    /// The redaction, if the event was gone before I saw it.
+    redacted_because: Option<IgnoredAny>,
 }
 
 /// Archives what the chat got since the archive last saw it, paging back from
-/// the latest event to the first message that the archive already has. It
-/// stores them together, so that an error leaves no gap behind.
-async fn catch_up(app: &App, room: &Room) -> anyhow::Result<()> {
+/// the latest event to the first that the archive already has. It stores them
+/// together, so that an error leaves no gap behind. Says whether I can read
+/// all of the chat's events.
+async fn catch_up(app: &App, room: &Room) -> anyhow::Result<bool> {
     let joined = match room.state() {
-        _ if room.is_space() => return Ok(()),
+        _ if room.is_space() => return Ok(true),
         RoomState::Joined => true,
         RoomState::Left | RoomState::Banned => false,
-        RoomState::Invited | RoomState::Knocked => return Ok(()),
+        // The bridges invite me to each chat. Its events come with the join.
+        RoomState::Invited => {
+            let inviter = room.invite_details().await?.inviter_id;
+            if network(&inviter, room.own_user_id()).is_some() {
+                room.join().await?;
+            }
+            return Ok(true);
+        }
+        RoomState::Knocked => return Ok(true),
     };
     let chat = room.room_id().as_str();
     // Also when its events are gone: the bridges only leave a chat when they
@@ -190,78 +159,119 @@ async fn catch_up(app: &App, room: &Room) -> anyhow::Result<()> {
         params![chat, name, network, !joined],
     )?;
 
-    let mut messages = Vec::new();
-    let mut gone = Vec::new();
+    let mut events = Vec::new();
     let mut from = None;
     'paging: loop {
         let mut options = MessagesOptions::backward();
         options.limit = uint!(100);
         options.from = from;
         let page = room.messages(options).await?;
-        for event in &page.chunk {
-            let Ok(event) = serde_json::from_str::<Event>(event.raw().json().get()) else {
-                continue;
-            };
-            match event.kind.as_str() {
-                "m.room.redaction" => {
-                    if let Some(target) = event.redacts.as_ref().or(event.content.redacts.as_ref())
-                    {
-                        gone.push((target.clone(), event.gone()));
-                    }
-                }
-                "m.room.message" | "m.sticker" => {
-                    let known = app.archive.lock().unwrap().query_row(
-                        "SELECT count(*) FROM messages WHERE id = ?1",
-                        [&event.event_id],
-                        |row| row.get::<_, bool>(0),
-                    )?;
-                    if known {
-                        break 'paging;
-                    }
-                    let sender = match room.get_member_no_sync(&event.sender).await? {
-                        Some(member) => member.name().to_owned(),
-                        None => event.sender.to_string(),
-                    };
-                    messages.push((sender, event));
-                }
-                _ => {}
+        let more = !page.chunk.is_empty();
+        for event in page.chunk {
+            let parsed: Event = event.raw().deserialize_as_unchecked()?;
+            let known = app.archive.lock().unwrap().query_row(
+                "SELECT count(*) FROM events WHERE id = ?1",
+                [parsed.event_id.as_str()],
+                |row| row.get::<_, bool>(0),
+            )?;
+            if known {
+                break 'paging;
             }
+            let sender = match room.get_member_no_sync(&parsed.sender).await? {
+                Some(member) => member.name().to_owned(),
+                None => parsed.sender.to_string(),
+            };
+            let event = match parsed.unsigned.redacted_because {
+                Some(_) => unredacted(app, room, &parsed.event_id)
+                    .await
+                    .unwrap_or_else(|error| {
+                        tracing::debug!("{} stays redacted: {error:#}", parsed.event_id);
+                        event
+                    }),
+                None => event,
+            };
+            events.push((sender, event.raw().json().get().to_owned()));
         }
         match page.end {
-            Some(end) if !page.chunk.is_empty() => from = Some(end),
+            Some(end) if more => from = Some(end),
             _ => break,
         }
     }
 
-    let mut db = app.archive.lock().unwrap();
-    let transaction = db.transaction()?;
-    for (sender, event) in messages {
-        let (replaces, content) = event.edit();
-        transaction.execute(
-            "INSERT OR IGNORE INTO messages (id, chat, sender, time, kind, body, gone, replaces)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-            params![
-                event.event_id,
-                chat,
-                sender,
-                event.origin_server_ts,
-                content.msgtype.as_ref().unwrap_or(&event.kind),
-                content.body.as_deref().unwrap_or_default(),
-                event
-                    .unsigned
-                    .redacted_because
-                    .as_ref()
-                    .map(|redaction| redaction.gone()),
-                replaces,
-            ],
-        )?;
+    {
+        let mut db = app.archive.lock().unwrap();
+        let transaction = db.transaction()?;
+        // The oldest first, for those with the same time.
+        for (sender, json) in events.iter().rev() {
+            transaction.execute(
+                "INSERT OR IGNORE INTO events (chat, sender, json) VALUES (?1, ?2, ?3)",
+                params![chat, sender, json],
+            )?;
+        }
+        transaction.commit()?;
     }
-    for (target, how) in gone {
-        transaction.execute(
-            "UPDATE messages SET gone = ?2 WHERE id = ?1 AND gone IS NULL",
-            params![target, how],
-        )?;
+    decrypt_stored(app, room).await
+}
+
+/// The event as it was before its redaction, if the homeserver still has it
+/// and lets me see it (MSC2815), decrypted if it can be.
+async fn unredacted(app: &App, room: &Room, id: &EventId) -> anyhow::Result<TimelineEvent> {
+    let mut url = app.client.homeserver();
+    url.path_segments_mut()
+        .map_err(|()| anyhow::anyhow!("odd homeserver URL"))?
+        .pop_if_empty()
+        .extend([
+            "_matrix",
+            "client",
+            "v3",
+            "rooms",
+            room.room_id().as_str(),
+            "event",
+            id.as_str(),
+        ]);
+    url.query_pairs_mut()
+        .append_pair("fi.mau.msc2815.include_unredacted_content", "true");
+    let event: Raw<_> = app
+        .http
+        .get(url)
+        .bearer_auth(app.client.access_token().context("logged out")?)
+        .send()
+        .await?
+        .error_for_status()?
+        .json()
+        .await?;
+    Ok(match room.decrypt_event(event.cast_ref_unchecked(), None).await {
+        Ok(decrypted) if !decrypted.kind.is_utd() => decrypted,
+        _ => TimelineEvent::from_plaintext(event),
+    })
+}
+
+/// Decrypts what came before its room key. Says whether I can read all of the
+/// chat's events now; those that were redacted before I saw them can never be.
+async fn decrypt_stored(app: &App, room: &Room) -> anyhow::Result<bool> {
+    let encrypted = app
+        .archive
+        .lock()
+        .unwrap()
+        .prepare(
+            "SELECT rowid, json FROM events WHERE chat = ?1 AND type = 'm.room.encrypted'
+            AND json -> '$.content.ciphertext' IS NOT NULL",
+        )?
+        .query_map([room.room_id().as_str()], |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut readable = true;
+    for (rowid, json) in encrypted {
+        let event = room.decrypt_event(&serde_json::from_str(&json)?, None).await?;
+        if event.kind.is_utd() {
+            readable = false;
+        } else {
+            app.archive.lock().unwrap().execute(
+                "UPDATE events SET json = ?2 WHERE rowid = ?1",
+                params![rowid, event.raw().json().get()],
+            )?;
+        }
     }
-    transaction.commit()?;
-    Ok(())
+    Ok(readable)
 }
