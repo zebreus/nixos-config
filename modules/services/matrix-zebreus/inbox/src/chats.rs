@@ -25,7 +25,7 @@ pub async fn list(State(app): State<Shared>) -> Result<Json<Vec<Chat>>, Error> {
     let chats = db
         .prepare(
             "SELECT id, name || iif(deleted, ' (deleted)', ''), network,
-                (SELECT max(time) FROM messages WHERE chat = chats.id) AS last
+                (SELECT max(time) FROM messages WHERE chat = chats.id AND replaces IS NULL) AS last
             FROM chats ORDER BY last DESC",
         )?
         .query_map([], |row| {
@@ -49,16 +49,25 @@ pub struct Message {
     time: u64,
     /// m.text, m.image, m.audio, ...
     kind: String,
+    /// The latest text.
     body: String,
+    /// The texts before edits, the oldest first.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    edited_from: Vec<String>,
     /// Deleted or disappeared since.
     #[serde(skip_serializing_if = "Option::is_none")]
     gone: Option<String>,
 }
 
-const MESSAGE: &str = "rowid, chat, sender, time, kind, body, gone";
+/// With the texts of the message and its edits.
+const MESSAGE: &str = "rowid, chat, sender, time, kind, gone,
+    (SELECT json_group_array(body ORDER BY time, rowid) FROM messages AS version
+    WHERE version.id = messages.id OR version.replaces = messages.id)";
 
 /// A message and its cursor.
 fn message(row: &Row, chat: bool) -> rusqlite::Result<(i64, Message)> {
+    let mut texts: Vec<String> =
+        serde_json::from_str(&row.get::<_, String>(6)?).unwrap_or_default();
     Ok((
         row.get(0)?,
         Message {
@@ -66,8 +75,9 @@ fn message(row: &Row, chat: bool) -> rusqlite::Result<(i64, Message)> {
             sender: row.get(2)?,
             time: row.get(3)?,
             kind: row.get(4)?,
-            body: row.get(5)?,
-            gone: row.get(6)?,
+            body: texts.pop().unwrap_or_default(),
+            edited_from: texts,
+            gone: row.get(5)?,
         },
     ))
 }
@@ -107,7 +117,7 @@ pub async fn messages(
     }
     let mut rows = db
         .prepare(&format!(
-            "SELECT {MESSAGE} FROM messages WHERE chat = ?2 AND {BEFORE}
+            "SELECT {MESSAGE} FROM messages WHERE chat = ?2 AND replaces IS NULL AND {BEFORE}
             ORDER BY time DESC, rowid DESC LIMIT ?3"
         ))?
         .query_map(params![page.from, id, limit], |row| message(row, false))?
@@ -137,7 +147,7 @@ pub struct Found {
     from: Option<i64>,
 }
 
-/// The messages with all these words, the latest first.
+/// The messages with all these words in one of their texts, the latest first.
 pub async fn search(
     State(app): State<Shared>,
     Query(search): Query<Search>,
@@ -160,7 +170,9 @@ pub async fn search(
     let db = app.archive.lock().unwrap();
     let rows = db
         .prepare(&format!(
-            "SELECT {MESSAGE} FROM messages WHERE {BEFORE}{matching}
+            "SELECT {MESSAGE} FROM messages WHERE replaces IS NULL AND {BEFORE}
+            AND EXISTS (SELECT TRUE FROM messages AS version
+                WHERE (version.id = messages.id OR version.replaces = messages.id){matching})
             ORDER BY time DESC, rowid DESC LIMIT ?2"
         ))?
         .query_map(params_from_iter(&values), |row| message(row, true))?

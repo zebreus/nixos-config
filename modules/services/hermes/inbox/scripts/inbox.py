@@ -31,8 +31,10 @@ def time(milliseconds):
 def show(message, chat=""):
     kind = message["kind"].removeprefix("m.")
     body = message["body"] if kind in ("text", "notice", "emote") or not message["body"] else f"[{kind}] {message['body']}"
+    was = ", ".join(json.dumps(text, ensure_ascii=False) for text in message.get("edited_from", []))
+    edited = f" (edited, was: {was})" if was else ""
     gone = f" ({message['gone']})" if "gone" in message else ""
-    print(f"{time(message['time'])} {chat}{message['sender']}: {body}{gone}")
+    print(f"{time(message['time'])} {chat}{message['sender']}: {body}{edited}{gone}")
 
 
 def chats(arguments):

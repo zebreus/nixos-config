@@ -36,10 +36,13 @@ pub fn open(path: &Path) -> rusqlite::Result<Connection> {
             kind TEXT NOT NULL,
             body TEXT NOT NULL,
             -- deleted or disappeared
-            gone TEXT
+            gone TEXT,
+            -- the message that this edit replaces
+            replaces TEXT
         );
         CREATE INDEX IF NOT EXISTS messages_by_chat ON messages (chat, time);
-        CREATE INDEX IF NOT EXISTS messages_by_time ON messages (time);",
+        CREATE INDEX IF NOT EXISTS messages_by_time ON messages (time);
+        CREATE INDEX IF NOT EXISTS edits ON messages (replaces);",
     )?;
     Ok(db)
 }
@@ -121,6 +124,17 @@ struct Content {
     body: Option<String>,
     redacts: Option<String>,
     reason: Option<String>,
+    #[serde(rename = "m.relates_to")]
+    relates_to: Option<Relation>,
+    /// What an edit changes the message to.
+    #[serde(rename = "m.new_content")]
+    new_content: Option<Box<Content>>,
+}
+
+#[derive(Deserialize)]
+struct Relation {
+    rel_type: Option<String>,
+    event_id: Option<String>,
 }
 
 #[derive(Default, Deserialize)]
@@ -130,6 +144,17 @@ struct Unsigned {
 }
 
 impl Event {
+    /// The message that an edit replaces, and the edited message. Otherwise
+    /// the message itself.
+    fn edit(&self) -> (Option<&str>, &Content) {
+        match (&self.content.relates_to, &self.content.new_content) {
+            (Some(relation), Some(new)) if relation.rel_type.as_deref() == Some("m.replace") => {
+                (relation.event_id.as_deref(), new)
+            }
+            _ => (None, &self.content),
+        }
+    }
+
     /// How a redaction tells the message went.
     fn gone(&self) -> &'static str {
         if self.content.reason.as_deref() == Some("Message disappeared") {
@@ -211,21 +236,23 @@ async fn catch_up(app: &App, room: &Room) -> anyhow::Result<()> {
     let mut db = app.archive.lock().unwrap();
     let transaction = db.transaction()?;
     for (sender, event) in messages {
+        let (replaces, content) = event.edit();
         transaction.execute(
-            "INSERT OR IGNORE INTO messages (id, chat, sender, time, kind, body, gone)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            "INSERT OR IGNORE INTO messages (id, chat, sender, time, kind, body, gone, replaces)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 event.event_id,
                 chat,
                 sender,
                 event.origin_server_ts,
-                event.content.msgtype.as_ref().unwrap_or(&event.kind),
-                event.content.body.as_deref().unwrap_or_default(),
+                content.msgtype.as_ref().unwrap_or(&event.kind),
+                content.body.as_deref().unwrap_or_default(),
                 event
                     .unsigned
                     .redacted_because
                     .as_ref()
                     .map(|redaction| redaction.gone()),
+                replaces,
             ],
         )?;
     }
