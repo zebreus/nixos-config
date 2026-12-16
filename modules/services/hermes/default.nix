@@ -28,8 +28,22 @@ let
     lib.throwIf (patched == text) "${file} asks Google for other scopes now" (pkgs.writeText (baseNameOf file) patched);
 in
 {
+  imports = [ ./dns.nix ];
+
   config = lib.mkMerge [
     (lib.mkIf thisMachine.hermes.enable {
+      # Its homepage and privacy policy, which Google wants before it lets
+      # Hermes into my account for longer than a week.
+      services.nginx = {
+        enable = true;
+        virtualHosts."bot.zebre.us" = {
+          enableACME = true;
+          forceSSL = true;
+          root = ./site;
+          locations."/fonts/".alias = "${pkgs.courier-prime}/share/fonts/truetype/";
+        };
+      };
+
       age.secrets = {
         hermes_environment = { };
         hermes_matrix_environment = { };
