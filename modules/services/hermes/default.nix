@@ -86,6 +86,7 @@ in
         hermes_environment = { };
         hermes_matrix_environment = { };
         hermes_session_token = { };
+        matrix-zebreus_inbox_token = { };
       };
 
       isocon.hermes = {
@@ -102,6 +103,7 @@ in
           environment = config.age.secrets.hermes_environment.path;
           matrix = config.age.secrets.hermes_matrix_environment.path;
           session_token = config.age.secrets.hermes_session_token.path;
+          inbox = config.age.secrets.matrix-zebreus_inbox_token.path;
         };
         config = { config, lib, pkgs, ... }: {
           services.hermes-agent = {
@@ -140,8 +142,13 @@ in
             # new message. Without the lines in between, the default would wait
             # for them within the turn.
             settings.delegation.gateway_mode = "background";
-            # SOUL.md: Hermes' default, and when to delegate.
-            hermesHomeFiles = { "SOUL.md" = ./SOUL.md; } // googleSkill;
+            # SOUL.md: Hermes' default, and when to delegate. The inbox skill
+            # reads my Signal and WhatsApp chats (../matrix-zebreus/inbox).
+            hermesHomeFiles = {
+              "SOUL.md" = ./SOUL.md;
+              "skills/productivity/inbox/SKILL.md" = ./inbox/SKILL.md;
+              "skills/productivity/inbox/scripts/inbox.py" = ./inbox/scripts/inbox.py;
+            } // googleSkill;
             # The gateway's health metrics. Not yet the lifecycle events and
             # warnings: the monitoring has no store for traces and logs. The
             # install ID becomes the instance; Hermes can't save the one it
@@ -180,7 +187,7 @@ in
           users.users.hermes.linger = false;
           systemd.services = lib.genAttrs [ "hermes-agent" "hermes-backend" ] (_: {
             serviceConfig = {
-              EnvironmentFile = map (name: "/run/credentials/@system/${name}") [ "environment" "matrix" ];
+              EnvironmentFile = map (name: "/run/credentials/@system/${name}") [ "environment" "matrix" "inbox" ];
               LoadCredential = "session_token";
             };
           });

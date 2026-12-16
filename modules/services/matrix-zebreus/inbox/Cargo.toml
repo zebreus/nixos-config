@@ -1,0 +1,20 @@
+[package]
+name = "inbox"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1"
+axum = "0.8"
+base64 = "0.22"
+bcrypt = "0.19"
+matrix-sdk = "0.20"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+rand = "0.10"
+# With the TLS that matrix-sdk chooses.
+reqwest = { version = "0.13", default-features = false, features = ["json", "query"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tracing = "0.1"
+tracing-subscriber = "0.3"

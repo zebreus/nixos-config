@@ -29,7 +29,12 @@ let
     ];
   };
   # My Signal and WhatsApp chats, bridged to @inbox alone, so they don't show
-  # up in my own account. Hermes reads them there.
+  # up in my own account. Hermes reads them there, through ./inbox, which also
+  # links them.
+  bridges = {
+    signal = 29328;
+    whatsapp = 29318;
+  };
   bridge = name: port: {
     enable = true;
     # libolm is marked insecure, and the bridged rooms aren't encrypted anyway.
@@ -37,9 +42,11 @@ let
     settings = {
       homeserver.address = "http://[::1]:18008";
       # Not [::1]: Synapse can't send to IPv6 addresses in an appservice's URL.
+      # On all of the guest's addresses for the host's nginx, which serves the
+      # provisioning API.
       appservice = {
         address = "http://127.0.0.1:${toString port}";
-        hostname = "127.0.0.1";
+        hostname = "0.0.0.0";
       };
       bridge = {
         permissions = {
@@ -50,7 +57,9 @@ let
       };
       # The rooms stay on this server.
       matrix.federate_rooms = false;
-      provisioning.shared_secret = "disable";
+      # A new one at each start, which nobody needs: ./inbox logs in to the
+      # provisioning API with @inbox's Matrix token.
+      provisioning.shared_secret = "generate";
       # Each chat's last 100 messages on login, as far as the network hands
       # them out.
       backfill = {
@@ -61,7 +70,7 @@ let
   };
 in
 {
-  imports = [ ./dns.nix ];
+  imports = [ ./dns.nix ./inbox ];
 
   config = mkIf cfg.enable {
     age.secrets = {
@@ -72,7 +81,8 @@ in
     # Synapse, its database and the nginx for element and synapse-admin run in
     # a gVisor sandbox. The host's nginx proxies to them over IPv6.
     isocon.matrix-zebreus = {
-      tcpPorts = map (port: { inherit port; ipv4 = false; ipv6 = true; }) [ 18008 18009 18010 ];
+      tcpPorts = map (port: { inherit port; ipv4 = false; ipv6 = true; }) [ 18008 18009 18010 ]
+        ++ map (port: { inherit port; }) (attrValues bridges);
       # Federation goes to whatever port the other server chooses, and to
       # wirs.ing on this host on 443.
       outgoingTcpPorts = [{ port = "1-65535"; } { port = 443; local = true; global = false; }];
@@ -131,8 +141,6 @@ in
               registration_shared_secret_path = "/run/credentials/matrix-synapse.service/registration";
             };
           };
-          mautrix-signal = bridge "signal" 29328;
-          mautrix-whatsapp = bridge "whatsapp" 29318;
           nginx = {
             enable = true;
             # The host's nginx passes redirects on unchanged, so they can't
@@ -149,7 +157,7 @@ in
               };
             };
           };
-        };
+        } // mapAttrs' (name: port: nameValuePair "mautrix-${name}" (bridge name port)) bridges;
       };
     };
 
@@ -199,7 +207,20 @@ in
               proxyWebsockets = true;
               recommendedProxySettings = true;
             };
-          };
+          } // mapAttrs'
+            (name: port: nameValuePair "/_matrix/provision/${name}/" {
+              proxyPass = "http://127.0.0.1:${toString port}/_matrix/provision/";
+              # For ./inbox, whose connections come from this host's addresses.
+              # It waits for the next step of a login, like a scanned QR code,
+              # for minutes.
+              extraConfig = ''
+                allow ${config.meta.self.staticIp4};
+                allow ${config.meta.self.staticIp6};
+                deny all;
+                proxy_read_timeout 30m;
+              '';
+            })
+            bridges;
         };
         ${elementDomain} = {
           enableACME = true;

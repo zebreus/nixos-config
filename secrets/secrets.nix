@@ -86,6 +86,7 @@ with import ./public-keys.nix;
   "event-darmfest_restic_password".publicKeys = [ recovery blanderdash lennart ];
   "knot_restic_password".publicKeys = [ recovery blanderdash lennart ];
   "hermes_restic_password".publicKeys = [ recovery kashenblade lennart ];
+  "inbox_restic_password".publicKeys = [ recovery kashenblade lennart ];
   # MARKER_RESTIC_SECRETS
 
   # This is secret because it contains information about the infrastructure of other people
@@ -99,6 +100,15 @@ with import ./public-keys.nix;
   # Password of @inbox:zebre.us, the account the Signal and WhatsApp bridges
   # deliver my chats to.
   "matrix-zebreus_inbox_password".publicKeys = [ recovery kashenblade lennart ];
+  # What Hermes reads them with from inbox.zebre.us' API, as INBOX_TOKEN=.
+  "matrix-zebreus_inbox_token".publicKeys = [ recovery kashenblade lennart ];
+  # inbox.zebre.us' page, where I link Signal and WhatsApp, takes two
+  # passwords: nginx's, with its hash as inbox:<hash>, and then the page's
+  # own, with its bcrypt hash.
+  "matrix-zebreus_inbox_nginx_password".publicKeys = [ recovery lennart ];
+  "matrix-zebreus_inbox_htpasswd".publicKeys = [ recovery kashenblade lennart ];
+  "matrix-zebreus_inbox_login_password".publicKeys = [ recovery lennart ];
+  "matrix-zebreus_inbox_login_hash".publicKeys = [ recovery kashenblade lennart ];
 
   # Mail server password hashes
   # Generate one with `nix-shell -p mkpasswd --run 'mkpasswd -sm bcrypt'`
