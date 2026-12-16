@@ -320,11 +320,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797419008,
-        "narHash": "sha256-3R5NSaEPyMJwC5yFH38/y9nUo/ErML5mUyAwZRv+MJ4=",
+        "lastModified": 1797422168,
+        "narHash": "sha256-YegzpjenSEnvZf2hb8W1x7Xq30McGPADnfwsoChfxbo=",
         "owner": "zebreus",
         "repo": "gnome-online-accounts-config",
-        "rev": "42532e744bb38827e7c2b6fc96b292767cc5f0ec",
+        "rev": "dd344c8eff821f7adc0930b98dc4ad655143b400",
         "type": "github"
       },
       "original": {
