@@ -30,8 +30,9 @@ def time(milliseconds):
 
 def show(message, chat=""):
     kind = message["kind"].removeprefix("m.")
-    body = message["body"] if kind in ("text", "notice", "emote") else f"[{kind}] {message['body']}"
-    print(f"{time(message['time'])} {chat}{message['sender']}: {body}")
+    body = message["body"] if kind in ("text", "notice", "emote") or not message["body"] else f"[{kind}] {message['body']}"
+    gone = f" ({message['gone']})" if "gone" in message else ""
+    print(f"{time(message['time'])} {chat}{message['sender']}: {body}{gone}")
 
 
 def chats(arguments):
@@ -63,7 +64,7 @@ def search(arguments):
     for message in found["messages"]:
         show(message, f"[{names.get(message['chat'], message['chat'])}] ")
     if found["from"]:
-        print(f"More of {found['count']} matches: --next {found['from']}")
+        print(f"More matches: --next {found['from']}")
 
 
 parser = argparse.ArgumentParser(description=__doc__)

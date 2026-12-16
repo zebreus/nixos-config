@@ -1,6 +1,7 @@
 //! My chats, read-only: the Signal and WhatsApp chats that the bridges deliver
-//! to @inbox, for Hermes. A web page links and unlinks the bridges.
+//! to @inbox, archived for Hermes. A web page links and unlinks the bridges.
 
+mod archive;
 mod bridges;
 mod chats;
 mod login;
@@ -28,6 +29,7 @@ const BRIDGES: [&str; 2] = ["whatsapp", "signal"];
 
 struct App {
     client: Client,
+    archive: Mutex<rusqlite::Connection>,
     http: reqwest::Client,
     /// What lets Hermes read.
     token: String,
@@ -94,10 +96,11 @@ async fn main() -> anyhow::Result<()> {
         }
         Err(error) => return Err(error.into()),
     }
-    client.add_event_handler(chats::accept_bridge_invites);
+    client.add_event_handler(archive::accept_bridge_invites);
 
     let app = Shared::new(App {
         client: client.clone(),
+        archive: Mutex::new(archive::open(&state.join("archive.sqlite"))?),
         http: reqwest::Client::new(),
         token: var("INBOX_TOKEN")?,
         login_hash: fs::read_to_string(credentials.join("login"))?
@@ -119,11 +122,15 @@ async fn main() -> anyhow::Result<()> {
         .route("/login", post(login::log_in))
         .layer(middleware::from_fn(same_origin))
         .nest("/api", api)
-        .with_state(app);
+        .with_state(app.clone());
     let listener = tokio::net::TcpListener::bind(var("INBOX_LISTEN")?).await?;
 
+    tokio::spawn(archive::archive_all(app.clone()));
+    let sync = client.sync_with_callback(SyncSettings::default(), |response| {
+        archive::synced(app.clone(), response)
+    });
     tokio::select! {
-        result = client.sync(SyncSettings::default()) => result?,
+        result = sync => result?,
         result = axum::serve(listener, routes) => result?,
     }
     Ok(())

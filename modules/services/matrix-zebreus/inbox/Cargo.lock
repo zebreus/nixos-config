@@ -1497,6 +1497,7 @@ dependencies = [
  "qrcode",
  "rand 0.10.5",
  "reqwest",
+ "rusqlite",
  "serde",
  "serde_json",
  "tokio",

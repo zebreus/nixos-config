@@ -1,141 +1,86 @@
-//! The read API: the chats, their messages, and search.
+//! The read API: the chats, their messages, and search, from the archive.
 
 use axum::{
     Json,
     extract::{Path, Query, State},
     http::StatusCode,
 };
-use matrix_sdk::{
-    Client, Room, RoomState,
-    room::MessagesOptions,
-    ruma::{
-        OwnedRoomId, OwnedUserId, UserId,
-        api::client::search::search_events::v3::{Categories, Criteria, Request},
-        events::room::member::{MembershipState, StrippedRoomMemberEvent},
-        serde::Raw,
-    },
-};
+use rusqlite::{Row, params, params_from_iter, types::Value};
 use serde::{Deserialize, Serialize};
 
-use crate::{BRIDGES, Error, Shared};
-
-/// The bridge whose user this is.
-fn network(user: &UserId, own: &UserId) -> Option<&'static str> {
-    (user.server_name() == own.server_name())
-        .then(|| {
-            BRIDGES
-                .into_iter()
-                .find(|bridge| user.localpart().starts_with(bridge))
-        })
-        .flatten()
-}
-
-/// The bridges invite me to each chat.
-pub async fn accept_bridge_invites(event: StrippedRoomMemberEvent, room: Room, client: Client) {
-    let Some(own) = client.user_id() else { return };
-    if event.content.membership == MembershipState::Invite
-        && event.state_key == own
-        && network(&event.sender, own).is_some()
-        && let Err(error) = room.join().await
-    {
-        tracing::warn!("couldn't join {}: {error}", room.room_id());
-    }
-}
-
-/// What the API tells about a message.
-#[derive(Deserialize)]
-struct Event {
-    #[serde(rename = "type")]
-    kind: String,
-    sender: OwnedUserId,
-    origin_server_ts: u64,
-    room_id: Option<OwnedRoomId>,
-    content: Content,
-}
-
-#[derive(Deserialize)]
-struct Content {
-    msgtype: Option<String>,
-    body: Option<String>,
-}
-
-#[derive(Serialize)]
-pub struct Message {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    chat: Option<OwnedRoomId>,
-    sender: String,
-    /// Milliseconds since 1970.
-    time: u64,
-    /// m.text, m.image, m.audio, ...
-    kind: String,
-    body: String,
-}
-
-/// The messages among the events, without reactions, state and the like.
-fn message<T>(raw: &Raw<T>) -> Option<Event> {
-    let event: Event = serde_json::from_str(raw.json().get()).ok()?;
-    (event.kind == "m.room.message" && event.content.body.is_some()).then_some(event)
-}
-
-impl Message {
-    async fn new(room: &Room, event: Event) -> Self {
-        let member = room.get_member_no_sync(&event.sender).await.ok().flatten();
-        Message {
-            chat: event.room_id,
-            sender: member.map_or_else(
-                || event.sender.to_string(),
-                |member| member.name().to_owned(),
-            ),
-            time: event.origin_server_ts,
-            kind: event.content.msgtype.unwrap_or_default(),
-            body: event.content.body.unwrap_or_default(),
-        }
-    }
-}
+use crate::{Error, Shared};
 
 #[derive(Serialize)]
 pub struct Chat {
-    id: OwnedRoomId,
+    id: String,
     name: String,
-    network: Option<&'static str>,
+    network: Option<String>,
     /// When the last message came, in milliseconds since 1970.
     last: Option<u64>,
 }
 
 /// The chats, the latest first.
 pub async fn list(State(app): State<Shared>) -> Result<Json<Vec<Chat>>, Error> {
-    let own = app.client.user_id().ok_or(anyhow::anyhow!("logged out"))?;
-    let cache = app
-        .client
-        .event_cache()
-        .ok_or(anyhow::anyhow!("no event cache"))?;
-    let mut chats = Vec::new();
-    for room in app.client.joined_rooms() {
-        let (events, _) = cache.room(room.room_id()).await?;
-        chats.push(Chat {
-            id: room.room_id().to_owned(),
-            name: room.display_name().await?.to_string(),
-            network: room
-                .creators()
-                .into_iter()
-                .flatten()
-                .find_map(|creator| network(&creator, own)),
-            last: events
-                .rfind_map_event_in_memory_by(|event| {
-                    message(event.raw()).map(|event| event.origin_server_ts)
-                })
-                .await?,
-        });
-    }
-    chats.sort_by_key(|chat| std::cmp::Reverse(chat.last));
+    let db = app.archive.lock().unwrap();
+    let chats = db
+        .prepare(
+            "SELECT id, name || iif(deleted, ' (deleted)', ''), network,
+                (SELECT max(time) FROM messages WHERE chat = chats.id) AS last
+            FROM chats ORDER BY last DESC",
+        )?
+        .query_map([], |row| {
+            Ok(Chat {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                network: row.get(2)?,
+                last: row.get(3)?,
+            })
+        })?
+        .collect::<Result<_, _>>()?;
     Ok(Json(chats))
 }
+
+#[derive(Serialize)]
+pub struct Message {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chat: Option<String>,
+    sender: String,
+    /// Milliseconds since 1970.
+    time: u64,
+    /// m.text, m.image, m.audio, ...
+    kind: String,
+    body: String,
+    /// Deleted or disappeared since.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    gone: Option<String>,
+}
+
+const MESSAGE: &str = "rowid, chat, sender, time, kind, body, gone";
+
+/// A message and its cursor.
+fn message(row: &Row, chat: bool) -> rusqlite::Result<(i64, Message)> {
+    Ok((
+        row.get(0)?,
+        Message {
+            chat: if chat { row.get(1)? } else { None },
+            sender: row.get(2)?,
+            time: row.get(3)?,
+            kind: row.get(4)?,
+            body: row.get(5)?,
+            gone: row.get(6)?,
+        },
+    ))
+}
+
+/// Those older than the message with the cursor in ?1, if there is one.
+const BEFORE: &str =
+    "(?1 IS NULL OR (time, rowid) < (SELECT time, rowid FROM messages WHERE rowid = ?1))";
 
 #[derive(Deserialize)]
 pub struct Page {
     limit: Option<u16>,
     /// Where the previous page ended.
-    from: Option<String>,
+    from: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -143,39 +88,38 @@ pub struct Messages {
     /// The oldest first.
     messages: Vec<Message>,
     /// For the page before, if there is one.
-    from: Option<String>,
+    from: Option<i64>,
 }
 
 /// A chat's messages, a page at a time from the latest back.
 pub async fn messages(
     State(app): State<Shared>,
-    Path(id): Path<OwnedRoomId>,
+    Path(id): Path<String>,
     Query(page): Query<Page>,
 ) -> Result<Json<Messages>, Error> {
-    let room = app
-        .client
-        .get_room(&id)
-        .filter(|room| room.state() == RoomState::Joined)
-        .ok_or(Error(StatusCode::NOT_FOUND, format!("no chat {id}")))?;
     let limit = page.limit.unwrap_or(50);
-    let mut options = MessagesOptions::backward();
-    options.limit = limit.into();
-    options.from = page.from;
-    let response = room.messages(options).await?;
-    let mut messages = Vec::new();
-    for event in response
-        .chunk
-        .iter()
-        .rev()
-        .filter_map(|event| message(event.raw()))
-    {
-        messages.push(Message::new(&room, event).await);
+    let db = app.archive.lock().unwrap();
+    let known = db.query_row("SELECT count(*) FROM chats WHERE id = ?1", [&id], |row| {
+        row.get::<_, bool>(0)
+    })?;
+    if !known {
+        return Err(Error(StatusCode::NOT_FOUND, format!("no chat {id}")));
     }
-    // Synapse hands out one for an empty page too, after a short one.
-    let more = response.chunk.len() == usize::from(limit);
+    let mut rows = db
+        .prepare(&format!(
+            "SELECT {MESSAGE} FROM messages WHERE chat = ?2 AND {BEFORE}
+            ORDER BY time DESC, rowid DESC LIMIT ?3"
+        ))?
+        .query_map(params![page.from, id, limit], |row| message(row, false))?
+        .collect::<Result<Vec<_>, _>>()?;
+    let from = rows
+        .last()
+        .filter(|_| rows.len() == usize::from(limit))
+        .map(|(cursor, _)| *cursor);
+    rows.reverse();
     Ok(Json(Messages {
-        messages,
-        from: response.end.filter(|_| more),
+        messages: rows.into_iter().map(|(_, message)| message).collect(),
+        from,
     }))
 }
 
@@ -183,51 +127,50 @@ pub async fn messages(
 pub struct Search {
     q: String,
     /// Where the previous page ended.
-    from: Option<String>,
+    from: Option<i64>,
 }
 
 #[derive(Serialize)]
 pub struct Found {
     messages: Vec<Message>,
-    count: Option<u64>,
     /// For the next page, if there is one.
-    from: Option<String>,
+    from: Option<i64>,
 }
 
-/// The messages with these words, the best matches first. The homeserver
-/// searches, so it doesn't find what's encrypted.
+/// The messages with all these words, the latest first.
 pub async fn search(
     State(app): State<Shared>,
     Query(search): Query<Search>,
 ) -> Result<Json<Found>, Error> {
-    let mut categories = Categories::new();
-    categories.room_events = Some(Criteria::new(search.q));
-    let mut request = Request::new(categories);
-    request.next_batch = search.from;
-    let found = app
-        .client
-        .send(request)
-        .await?
-        .search_categories
-        .room_events;
-    let mut messages = Vec::new();
-    for event in found
-        .results
-        .iter()
-        .filter_map(|result| message(result.result.as_ref()?))
-    {
-        let Some(room) = event
-            .room_id
-            .as_ref()
-            .and_then(|id| app.client.get_room(id))
-        else {
-            continue;
-        };
-        messages.push(Message::new(&room, event).await);
-    }
+    const LIMIT: i64 = 20;
+    // Anywhere in the text. LIKE ignores the case of ASCII letters only.
+    let words = search.q.split_whitespace().map(|word| {
+        let escaped = word
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_");
+        Value::from(format!("%{escaped}%"))
+    });
+    let mut values = vec![Value::from(search.from), Value::from(LIMIT)];
+    values.extend(words);
+    let matching: String = (3..=values.len())
+        .map(|index| format!(" AND body LIKE ?{index} ESCAPE '\\'"))
+        .collect();
+
+    let db = app.archive.lock().unwrap();
+    let rows = db
+        .prepare(&format!(
+            "SELECT {MESSAGE} FROM messages WHERE {BEFORE}{matching}
+            ORDER BY time DESC, rowid DESC LIMIT ?2"
+        ))?
+        .query_map(params_from_iter(&values), |row| message(row, true))?
+        .collect::<Result<Vec<_>, _>>()?;
+    let from = rows
+        .last()
+        .filter(|_| rows.len() as i64 == LIMIT)
+        .map(|(cursor, _)| *cursor);
     Ok(Json(Found {
-        messages,
-        count: found.count.map(Into::into),
-        from: found.next_batch,
+        messages: rows.into_iter().map(|(_, message)| message).collect(),
+        from,
     }))
 }

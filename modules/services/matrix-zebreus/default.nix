@@ -60,11 +60,19 @@ let
       # A new one at each start, which nobody needs: ./inbox logs in to the
       # provisioning API with @inbox's Matrix token.
       provisioning.shared_secret = "generate";
-      # Each chat's last 100 messages on login, as far as the network hands
-      # them out.
+      # All that the network hands out, at once: Synapse can't take older
+      # messages later, and the bridges drop what they don't send on.
       backfill = {
         enabled = true;
-        max_initial_messages = 100;
+        max_initial_messages = 1000000;
+        max_catchup_messages = 1000000;
+      };
+    } // optionalAttrs (name == "whatsapp") {
+      # A year of history instead of 3 months, or as much as the phone hands
+      # out: it seems to stop at 3 years.
+      network.history_sync = {
+        request_full_sync = true;
+        full_sync_config.days_limit = 36500;
       };
     };
   };
@@ -102,7 +110,14 @@ in
         # Not the host's: it decides the version of postgresql and so of its
         # data directory.
         system.stateVersion = "26.05";
-        systemd.services.matrix-synapse.serviceConfig.LoadCredential = [ "turn" "registration" ];
+        systemd.services = {
+          matrix-synapse.serviceConfig.LoadCredential = [ "turn" "registration" ];
+        } // mapAttrs' (name: _: nameValuePair "mautrix-${name}" {
+          # Only while Synapse runs: the networks keep what comes meanwhile,
+          # where a bridge without Synapse would lose it.
+          bindsTo = [ "matrix-synapse.service" ];
+          upheldBy = [ "matrix-synapse.service" ];
+        }) bridges;
         services = {
           postgresql = {
             enable = true;
