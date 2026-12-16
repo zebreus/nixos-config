@@ -385,11 +385,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1784413483,
-        "narHash": "sha256-vlEwQbIOyFrM+gLM5hL4ZKJ7RqfJ+uGx/e+cMN8QdSg=",
+        "lastModified": 1797420913,
+        "narHash": "sha256-j5LUD3Icp+z4QuCS34WnY/Dos9ePd/2gqleuSIY/u4o=",
         "owner": "zebreus",
         "repo": "home-manager",
-        "rev": "b3834a24713a06c93e26f3ea661753a27aca498f",
+        "rev": "9d92eda3cf8b6a7ff19ba0382cb29e05d60f2ce7",
         "type": "github"
       },
       "original": {
