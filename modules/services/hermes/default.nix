@@ -6,6 +6,26 @@ let
   monitoring = config.meta.machines.${config.meta.services.monitoring.host};
   # Where the desktop application connects to.
   port = 9119;
+  # Hermes' Google skill, but it asks Google for read access only. Hermes stops
+  # updating a skill once its copy differs, so all of its files come from here,
+  # in the package's version.
+  googleSkill = lib.listToAttrs (map
+    (file: {
+      # Names can't refer to the store.
+      name = lib.removePrefix "${pkgs.hermes-agent-source}/" (builtins.unsafeDiscardStringContext file);
+      value = if lib.elem (baseNameOf file) [ "setup.py" "google_api.py" ] then readOnly file else builtins.path { path = file; };
+    })
+    (lib.filesystem.listFilesRecursive "${pkgs.hermes-agent-source}/skills/productivity/google-workspace"));
+  readOnly = file:
+    let
+      scopes = names: lib.concatMapStrings (name: "    \"https://www.googleapis.com/auth/${name}\",\n") names;
+      text = builtins.readFile file;
+      patched = builtins.replaceStrings
+        [ (scopes [ "gmail.readonly" "gmail.send" "gmail.modify" "calendar" "drive" "contacts.readonly" "spreadsheets" "documents" ]) ]
+        [ (scopes [ "gmail.readonly" "calendar.readonly" "drive.readonly" "contacts.readonly" "spreadsheets.readonly" "documents.readonly" ]) ]
+        text;
+    in
+    lib.throwIf (patched == text) "${file} asks Google for other scopes now" (pkgs.writeText (baseNameOf file) patched);
 in
 {
   config = lib.mkMerge [
@@ -65,8 +85,8 @@ in
             # new message. Without the lines in between, the default would wait
             # for them within the turn.
             settings.delegation.gateway_mode = "background";
-            # Hermes' default, and when to delegate.
-            hermesHomeFiles."SOUL.md" = ./SOUL.md;
+            # SOUL.md: Hermes' default, and when to delegate.
+            hermesHomeFiles = { "SOUL.md" = ./SOUL.md; } // googleSkill;
             # The gateway's health metrics. Not yet the lifecycle events and
             # warnings: the monitoring has no store for traces and logs. The
             # install ID becomes the instance; Hermes can't save the one it

@@ -100,6 +100,8 @@
               # With its optional integrations, like voice or Matrix: under Nix it
               # can't install them when they're first used.
               hermes-agent = hermes-agent.packages.${prev.stdenv.hostPlatform.system}.default;
+              # Its skills are only in its source.
+              hermes-agent-source = hermes-agent.outPath;
             }
         )
       ];
