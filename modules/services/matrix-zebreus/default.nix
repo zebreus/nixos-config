@@ -28,6 +28,36 @@ let
       "https://${synapseDomain}"
     ];
   };
+  # My Signal and WhatsApp chats, bridged to @inbox alone, so they don't show
+  # up in my own account. Hermes reads them there.
+  bridge = name: port: {
+    enable = true;
+    # libolm is marked insecure, and the bridged rooms aren't encrypted anyway.
+    package = pkgs."mautrix-${name}".override { withGoolm = true; };
+    settings = {
+      homeserver.address = "http://[::1]:18008";
+      appservice = {
+        address = "http://[::1]:${toString port}";
+        hostname = "[::1]";
+      };
+      bridge = {
+        permissions = {
+          "*" = "block";
+          "@inbox:${baseDomain}" = "user";
+        };
+        relay.enabled = false;
+      };
+      # The rooms stay on this server.
+      matrix.federate_rooms = false;
+      provisioning.shared_secret = "disable";
+      # Each chat's last 100 messages on login, as far as the network hands
+      # them out.
+      backfill = {
+        enabled = true;
+        max_initial_messages = 100;
+      };
+    };
+  };
 in
 {
   imports = [ ./dns.nix ];
@@ -49,6 +79,9 @@ in
         # The signing key and the media.
         { path = "/var/lib/matrix-synapse"; backup = true; }
         { path = "/var/lib/postgresql"; backup = true; }
+        # The bridges' logins to Signal and WhatsApp.
+        { path = "/var/lib/mautrix-signal"; backup = true; }
+        { path = "/var/lib/mautrix-whatsapp"; backup = true; }
       ];
       credentials = {
         turn = config.age.secrets.coturn_static_auth_secret.path;
@@ -97,6 +130,8 @@ in
               registration_shared_secret_path = "/run/credentials/matrix-synapse.service/registration";
             };
           };
+          mautrix-signal = bridge "signal" 29328;
+          mautrix-whatsapp = bridge "whatsapp" 29318;
           nginx = {
             enable = true;
             # The host's nginx passes redirects on unchanged, so they can't

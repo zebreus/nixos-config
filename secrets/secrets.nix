@@ -96,6 +96,9 @@ with import ./public-keys.nix;
 
   # Lets whoever has it register users on zebre.us, admins too.
   "matrix-zebreus_registration_shared_secret".publicKeys = [ recovery kashenblade lennart ];
+  # Password of @inbox:zebre.us, the account the Signal and WhatsApp bridges
+  # deliver my chats to.
+  "matrix-zebreus_inbox_password".publicKeys = [ recovery kashenblade lennart ];
 
   # Mail server password hashes
   # Generate one with `nix-shell -p mkpasswd --run 'mkpasswd -sm bcrypt'`
