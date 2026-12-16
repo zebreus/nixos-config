@@ -71,8 +71,8 @@ in
           };
         };
         # Downloads the feeds, with the header the holidays API needs, creates
-        # their calendars, which vdirsyncer would leave unnamed, and shares
-        # them.
+        # their calendars, which vdirsyncer would leave unnamed and open to
+        # tasks and memos, and shares them.
         systemd.services."vdirsyncer@calendar-feeds" = {
           path = [ pkgs.curl ];
           serviceConfig.LoadCredential = [ "password" ];
@@ -82,7 +82,7 @@ in
             (name: feed: ''
               curl -fsS -H 'Accept: text/calendar' -o "$STATE_DIRECTORY/${name}.ics" "${feed.url}"
               status=$(curl -sS -K - -o /dev/null -w '%{http_code}' -X MKCALENDAR -H 'Content-Type: application/xml' \
-                --data '<mkcalendar xmlns="urn:ietf:params:xml:ns:caldav"><set xmlns="DAV:"><prop><displayname>${feed.displayName}</displayname></prop></set></mkcalendar>' \
+                --data '<mkcalendar xmlns="urn:ietf:params:xml:ns:caldav" xmlns:D="DAV:"><D:set><D:prop><D:displayname>${feed.displayName}</D:displayname><supported-calendar-component-set><comp name="VEVENT"/></supported-calendar-component-set></D:prop></D:set></mkcalendar>' \
                 '${calendarUrl name}' <<< "$auth")
               # 405 if it exists.
               if [[ $status != 201 && $status != 405 ]]; then
