@@ -2,20 +2,20 @@
   font-family: "Courier Prime";
   src: url("/fonts/CourierPrime-Regular.woff2") format("woff2");
   font-weight: 400;
-  font-display: swap;
+  font-display: block;
 }
 @font-face {
   font-family: "Courier Prime";
   src: url("/fonts/CourierPrime-Bold.woff2") format("woff2");
   font-weight: 700;
-  font-display: swap;
+  font-display: block;
 }
 @font-face {
   font-family: "Courier Prime";
   src: url("/fonts/CourierPrime-Italic.woff2") format("woff2");
   font-weight: 400;
   font-style: italic;
-  font-display: swap;
+  font-display: block;
 }
 :root {
   color-scheme: light dark;
