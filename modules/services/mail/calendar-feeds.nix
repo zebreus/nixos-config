@@ -7,9 +7,10 @@ let
   account = "feeds@${cfg.baseDomain}";
   readers = [ "lennart@${cfg.baseDomain}" ];
 
-  # By their name in the URL. The URLs go through the shell.
+  # By their name in the URL, which vdirsyncer allows only letters, digits and _
+  # in. The URLs go through the shell.
   feeds = {
-    chaos-darmstadt = {
+    chaos_darmstadt = {
       displayName = "Chaos Darmstadt";
       url = "https://api.chaos-darmstadt.de/public.ics";
     };
