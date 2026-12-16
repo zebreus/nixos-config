@@ -20,6 +20,8 @@ in
     '' +
     (staticRecord "@" server) +
     (staticRecord "element" server) +
-    (staticRecord "matrix" server);
+    (staticRecord "matrix" server) +
+    # Where Signal and WhatsApp get linked to @inbox, and Hermes reads them.
+    (staticRecord "inbox" server);
   };
 }
