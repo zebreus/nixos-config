@@ -25,6 +25,8 @@ let
         [
           (scopes [
             # All it can read. Drive covers Docs, Sheets, Slides and Forms.
+            # Not YouTube: Google doesn't allow its scopes together with
+            # drive.file.
             "gmail.readonly"
             "calendar.readonly"
             "drive.readonly"
@@ -32,7 +34,6 @@ let
             "forms.responses.readonly"
             "contacts.readonly"
             "contacts.other.readonly"
-            "youtube.readonly"
             "webmasters.readonly"
             "meetings.space.readonly"
             "blogger.readonly"
