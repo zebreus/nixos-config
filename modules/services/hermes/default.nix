@@ -6,23 +6,49 @@ let
   monitoring = config.meta.machines.${config.meta.services.monitoring.host};
   # Where the desktop application connects to.
   port = 9119;
-  # Hermes' Google skill, but it asks Google for read access only. Hermes stops
-  # updating a skill once its copy differs, so all of its files come from here,
-  # in the package's version.
+  # Hermes' Google skill, but with our scopes. Hermes stops updating a skill
+  # once its copy differs, so all of its files come from here, in the
+  # package's version.
   googleSkill = lib.listToAttrs (map
     (file: {
       # Names can't refer to the store.
       name = lib.removePrefix "${pkgs.hermes-agent-source}/" (builtins.unsafeDiscardStringContext file);
-      value = if lib.elem (baseNameOf file) [ "setup.py" "google_api.py" ] then readOnly file else builtins.path { path = file; };
+      value = if lib.elem (baseNameOf file) [ "setup.py" "google_api.py" ] then withOurScopes file else builtins.path { path = file; };
     })
     (lib.filesystem.listFilesRecursive "${pkgs.hermes-agent-source}/skills/productivity/google-workspace"));
-  readOnly = file:
+  withOurScopes = file:
     let
       scopes = names: lib.concatMapStrings (name: "    \"https://www.googleapis.com/auth/${name}\",\n") names;
       text = builtins.readFile file;
       patched = builtins.replaceStrings
         [ (scopes [ "gmail.readonly" "gmail.send" "gmail.modify" "calendar" "drive" "contacts.readonly" "spreadsheets" "documents" ]) ]
-        [ (scopes [ "gmail.readonly" "calendar.readonly" "drive.readonly" "contacts.readonly" "spreadsheets.readonly" "documents.readonly" ]) ]
+        [
+          (scopes [
+            # All it can read. Drive covers Docs, Sheets, Slides and Forms.
+            "gmail.readonly"
+            "calendar.readonly"
+            "drive.readonly"
+            "drive.activity.readonly"
+            "forms.responses.readonly"
+            "contacts.readonly"
+            "contacts.other.readonly"
+            "youtube.readonly"
+            "webmasters.readonly"
+            "meetings.space.readonly"
+            "blogger.readonly"
+            "user.addresses.read"
+            "user.birthday.read"
+            "user.emails.read"
+            "user.gender.read"
+            "user.organization.read"
+            "user.phonenumbers.read"
+            # Writing only its own files and calendars, and tasks. No mail:
+            # drafts only come with sending.
+            "drive.file"
+            "calendar.app.created"
+            "tasks"
+          ])
+        ]
         text;
     in
     lib.throwIf (patched == text) "${file} asks Google for other scopes now" (pkgs.writeText (baseNameOf file) patched);
