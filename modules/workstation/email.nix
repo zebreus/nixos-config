@@ -89,6 +89,8 @@
             ContactsEnabled = true;
             FilesEnabled = false;
           };
+          # Contacts live on the mail server; Google keeps an old copy.
+          services.gnome-online-accounts.accounts.gmail_google.ContactsEnabled = false;
 
           programs.thunderbird = {
             enable = true;
