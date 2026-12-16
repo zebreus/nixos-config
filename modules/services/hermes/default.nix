@@ -125,6 +125,9 @@ in
             settings.model_catalog.enabled = false;
             # Voice messages are in German.
             settings.stt.language = "de";
+            # It looks for things to remember after every third message
+            # instead of every tenth: I don't write it that often.
+            settings.memory.nudge_interval = 3;
             # On Matrix, only its replies: not the lines it writes between tool
             # calls, and not the tool calls, which go to logs/tool_calls.log.
             settings.display.platforms.matrix = {
