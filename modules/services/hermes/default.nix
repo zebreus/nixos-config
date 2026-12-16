@@ -26,6 +26,18 @@ let
         text;
     in
     lib.throwIf (patched == text) "${file} asks Google for other scopes now" (pkgs.writeText (baseNameOf file) patched);
+  # Its website, with Courier Prime cut down to ASCII, for the uppercase
+  # headings, and to what else the pages use.
+  site = pkgs.runCommand "bot.zebre.us" { nativeBuildInputs = [ (pkgs.python3.withPackages (python: [ python.fonttools python.brotli ])) ]; } ''
+    cp -r ${./site} $out
+    chmod u+w $out
+    mkdir $out/fonts
+    for font in Regular Bold Italic; do
+      pyftsubset ${pkgs.courier-prime}/share/fonts/truetype/CourierPrime-$font.ttf \
+        --unicodes=U+20-7E --text-file=<(cat ${./site}/*.html) \
+        --flavor=woff2 --output-file=$out/fonts/CourierPrime-$font.woff2
+    done
+  '';
 in
 {
   imports = [ ./dns.nix ];
@@ -39,8 +51,7 @@ in
         virtualHosts."bot.zebre.us" = {
           enableACME = true;
           forceSSL = true;
-          root = ./site;
-          locations."/fonts/".alias = "${pkgs.courier-prime}/share/fonts/truetype/";
+          root = site;
         };
       };
 
