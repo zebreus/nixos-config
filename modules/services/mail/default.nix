@@ -25,6 +25,11 @@ let
       aliases = [ ];
       catchAll = [ "darmfest.de" ];
     };
+    ${feedsAccount} = {
+      passwordHash = "feeds_mail_passwordhash";
+      aliases = [ ];
+      catchAll = [ ];
+    };
   } // lib.listToAttrs (map
     (machine: lib.nameValuePair "root@${machine.fqdn}" {
       passwordHash = "${machine.name}_mail_passwordhash";
@@ -36,20 +41,37 @@ let
   passwordHashes = lib.mapAttrsToList (_: account: account.passwordHash) accounts;
   catchAlls = lib.concatMapAttrs (address: account: lib.genAttrs account.catchAll (_: address)) accounts;
 
+  # Calendars of feedsAccount that a job fills from ICS feeds every hour, by
+  # their name in the URL, because Stalwart can't subscribe to feeds. The URLs
+  # go through the shell. feedsAccount shares them read-only with the readers.
+  feedsAccount = "feeds@${baseDomain}";
+  feedsReaders = [ "lennart@${baseDomain}" ];
+  calendarFeeds = {
+    chaos-darmstadt = {
+      displayName = "Chaos Darmstadt";
+      url = "https://api.chaos-darmstadt.de/public.ics";
+    };
+    # The legal holidays in Hesse. The API gives at most 1095 days at once.
+    feiertage = {
+      displayName = "Feiertage Hessen";
+      url = "https://openholidaysapi.org/PublicHolidays?countryIsoCode=DE&subdivisionCode=DE-HE&languageIsoCode=DE&validFrom=$(date -I -d -6months)&validTo=$(date -I -d +2years)";
+    };
+  };
+
   maxMessageSize = (2048 + 50) * 1024 * 1024; # 2 GiB + 50 MiB
   # JMAP, CalDAV, CardDAV and the web interface, behind nginx.
   httpPort = 8080;
 in
 {
   config = lib.mkIf cfg.enable {
-    age.secrets = lib.genAttrs ([ "stalwart_admin_password" ] ++ lib.attrValues dkimKeys ++ passwordHashes) (_: { });
+    age.secrets = lib.genAttrs ([ "stalwart_admin_password" "feeds_mail_password" ] ++ lib.attrValues dkimKeys ++ passwordHashes) (_: { });
 
     # Stalwart in a gVisor sandbox.
     isocon.mail = {
       tcpPorts = map (port: { inherit port; mode = "global"; ipv6 = true; }) [ 25 465 993 ]
         ++ [{ port = httpPort; }];
-      # SMTP to other servers, HTTPS for the spam filter's rules, Pyzor, and the
-      # monitoring's OTLP receiver.
+      # SMTP to other servers, HTTPS for the spam filter's rules and the
+      # calendar feeds, Pyzor, and the monitoring's OTLP receiver.
       outgoingTcpPorts = [
         { port = 25; }
         { port = 443; }
@@ -60,6 +82,7 @@ in
       persist = [{ path = "/var/lib/stalwart"; backup = true; }];
       credentials = {
         admin = config.age.secrets.stalwart_admin_password.path;
+        calendar_feeds = config.age.secrets.feeds_mail_password.path;
         tls_cert = "${certDirectory}/fullchain.pem";
         tls_key = "${certDirectory}/key.pem";
       } // lib.genAttrs (lib.attrValues dkimKeys ++ passwordHashes) (secret: config.age.secrets.${secret}.path);
@@ -75,6 +98,8 @@ in
             let parts = lib.splitString "@" address;
             in { name = lib.head parts; domainId = domainId (lib.last parts); };
           url = "http://127.0.0.1:${toString httpPort}";
+          calendarUrl = name: "${url}/dav/cal/${lib.escapeURL feedsAccount}/${name}/";
+          readAces = lib.concatMapStrings (reader: "<ace><principal><href>/dav/pal/${lib.escapeURL reader}/</href></principal><grant><privilege><read/></privilege></grant></ace>") feedsReaders;
         in
         {
           services.stalwart = {
@@ -106,7 +131,7 @@ in
                       "if" = "authenticated_as == '${address}' && (${lib.concatMapStringsSep " || " (domain: "sender_domain == '${domain}'") account.catchAll})";
                       "then" = "false";
                     })
-                    accounts;
+                    (lib.filterAttrs (_: account: account.catchAll != [ ]) accounts);
                   "else" = "true";
                 };
                 MtaStageData.maxMessageSize."else" = toString maxMessageSize;
@@ -235,6 +260,69 @@ in
                 fi
               '')
               accounts);
+          };
+
+          services.vdirsyncer = {
+            enable = true;
+            jobs.calendar-feeds = {
+              forceDiscover = true;
+              timerConfig = {
+                OnBootSec = "5min";
+                OnUnitActiveSec = "1h";
+              };
+              # Changes to a feed's calendar get reverted to the feed, which the
+              # service below downloads.
+              config = {
+                pairs = lib.mapAttrs
+                  (name: _: {
+                    a = "${name}_feed";
+                    b = "${name}_calendar";
+                    collections = null;
+                    conflict_resolution = "a wins";
+                  })
+                  calendarFeeds;
+                storages = lib.concatMapAttrs
+                  (name: _: {
+                    "${name}_feed" = {
+                      type = "singlefile";
+                      path = "/var/lib/vdirsyncer/calendar-feeds/${name}.ics";
+                      read_only = true;
+                    };
+                    "${name}_calendar" = {
+                      type = "caldav";
+                      url = calendarUrl name;
+                      username = feedsAccount;
+                      "password.fetch" = [ "shell" "cat \"$CREDENTIALS_DIRECTORY/calendar_feeds\"" ];
+                    };
+                  })
+                  calendarFeeds;
+              };
+            };
+          };
+          # Downloads the feeds, with the header the holidays API needs, creates
+          # their calendars, which vdirsyncer would leave unnamed, and shares
+          # them.
+          systemd.services."vdirsyncer@calendar-feeds" = {
+            path = [ pkgs.curl ];
+            serviceConfig.LoadCredential = [ "calendar_feeds" ];
+            preStart = ''
+              auth="user = \"${feedsAccount}:$(cat "$CREDENTIALS_DIRECTORY/calendar_feeds")\""
+            '' + lib.concatStrings (lib.mapAttrsToList
+              (name: feed: ''
+                curl -fsS -H 'Accept: text/calendar' -o "$STATE_DIRECTORY/${name}.ics" "${feed.url}"
+                status=$(curl -sS -K - -o /dev/null -w '%{http_code}' -X MKCALENDAR -H 'Content-Type: application/xml' \
+                  --data '<mkcalendar xmlns="urn:ietf:params:xml:ns:caldav"><set xmlns="DAV:"><prop><displayname>${feed.displayName}</displayname></prop></set></mkcalendar>' \
+                  '${calendarUrl name}' <<< "$auth")
+                # 405 if it exists.
+                if [[ $status != 201 && $status != 405 ]]; then
+                  echo "Creating the calendar ${name} failed with HTTP $status" >&2
+                  exit 1
+                fi
+                curl -fsS -K - -o /dev/null -X ACL -H 'Content-Type: application/xml' \
+                  --data '<acl xmlns="DAV:">${readAces}</acl>' \
+                  '${calendarUrl name}' <<< "$auth"
+              '')
+              calendarFeeds);
           };
         };
     };

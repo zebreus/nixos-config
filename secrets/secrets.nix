@@ -139,6 +139,10 @@ with import ./public-keys.nix;
   "himmel_mail_passwordhash".publicKeys = [ recovery ] ++ mailServers;
   # Stalwart's fallback administrator, which provisions it.
   "stalwart_admin_password".publicKeys = [ recovery lennart ] ++ mailServers;
+  # The account that fills the calendars from feeds, generated like the VPN mail
+  # passwords.
+  "feeds_mail_password".publicKeys = [ recovery ] ++ mailServers;
+  "feeds_mail_passwordhash".publicKeys = [ recovery ] ++ mailServers;
   "glouble_dkim_rsa".publicKeys = [ recovery ] ++ mailServers;
   "glouble_dkim_rsa_pub".publicKeys = [ recovery ] ++ mailServers;
   "glouble_mail_password".publicKeys = [ recovery glouble ];
