@@ -36,9 +36,10 @@ let
     package = pkgs."mautrix-${name}".override { withGoolm = true; };
     settings = {
       homeserver.address = "http://[::1]:18008";
+      # Not [::1]: Synapse can't send to IPv6 addresses in an appservice's URL.
       appservice = {
-        address = "http://[::1]:${toString port}";
-        hostname = "[::1]";
+        address = "http://127.0.0.1:${toString port}";
+        hostname = "127.0.0.1";
       };
       bridge = {
         permissions = {
