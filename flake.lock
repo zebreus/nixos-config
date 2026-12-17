@@ -500,11 +500,11 @@
     "mautrix-signal": {
       "flake": false,
       "locked": {
-        "lastModified": 1797518964,
-        "narHash": "sha256-VuhaC1YN2hcxFm5OudEcPNo0cHSNHcudT8tZoNE3WhA=",
+        "lastModified": 1797521179,
+        "narHash": "sha256-eLug0c2BcAsvnWcUb8MDekTe+exQ96p5NAGLRwb1lI4=",
         "owner": "zebreus",
         "repo": "mautrix-signal",
-        "rev": "4ee45839ad6332cd409775aeb6268bb38566e534",
+        "rev": "15ddcaadd29ca00ab77701fa4ff9bdd8b32766af",
         "type": "github"
       },
       "original": {
