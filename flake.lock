@@ -437,11 +437,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797460817,
-        "narHash": "sha256-EOYp1HkX9zihvyiztsS9hj3ir73HKNlA4r4oTN9KpNg=",
+        "lastModified": 1797528822,
+        "narHash": "sha256-B4rZxrzOtFrIESqfkiX/jXVkHkAg0Pcr1vXnCX+kdjk=",
         "owner": "zebreus",
         "repo": "inbox",
-        "rev": "da6c1ef750f7cef3521dc09c1aff427f7638c9ea",
+        "rev": "11b1e82304a4b684c116c400031ba44c209b61ed",
         "type": "github"
       },
       "original": {
@@ -500,11 +500,11 @@
     "mautrix-signal": {
       "flake": false,
       "locked": {
-        "lastModified": 1797523667,
-        "narHash": "sha256-UvBLOJqg18jzPm/YeNmBCqH86X1sIdZpH7d2+2P+RiE=",
+        "lastModified": 1797528300,
+        "narHash": "sha256-d+pYx5S8cpvunOP+5WscQDC0vCoA4SHGwsu/s6pz1iM=",
         "owner": "zebreus",
         "repo": "mautrix-signal",
-        "rev": "585ee2c20a48ad7a312135c72abb862e3b402d9b",
+        "rev": "85a4c44e7bc9ccfc2c65d58174ac019caab8b8c0",
         "type": "github"
       },
       "original": {
@@ -516,11 +516,11 @@
     "mautrix-whatsapp": {
       "flake": false,
       "locked": {
-        "lastModified": 1797523669,
-        "narHash": "sha256-qDKq8Fv+/oN/QNVUz/nYHSLLPnt4xOc3IHQvIhbnvlg=",
+        "lastModified": 1797528362,
+        "narHash": "sha256-Qm3EIA/sDyI+b9nQ7GaEkpTITy4sxDBtAPB1i3nce0M=",
         "owner": "zebreus",
         "repo": "mautrix-whatsapp",
-        "rev": "d91bf5415a4ebf9bd09ed8db06ad24656c9a7d76",
+        "rev": "7fedcaa5da0bfacd5e9c755f722567b95929cd12",
         "type": "github"
       },
       "original": {

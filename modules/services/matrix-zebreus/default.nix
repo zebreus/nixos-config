@@ -54,9 +54,17 @@ let
           "@inbox:${baseDomain}" = "user";
         };
         relay.enabled = false;
+        # For the inbox's /people, with ghost_extra_profile_info.
+        phone_numbers_in_profile = true;
       };
-      # The rooms stay on this server.
-      matrix.federate_rooms = false;
+      matrix = {
+        # The rooms stay on this server.
+        federate_rooms = false;
+        # The people's phone numbers and what they say about themselves, as
+        # custom profile fields of their ghosts. Only for those that are logged
+        # in here, see the profile settings of Synapse and nginx below.
+        ghost_extra_profile_info = true;
+      };
       # A new one at each start, which nobody needs: ./inbox.nix logs in to the
       # provisioning API with @inbox's Matrix token.
       provisioning.shared_secret = "generate";
@@ -68,11 +76,16 @@ let
         max_catchup_messages = 1000000;
       };
     } // optionalAttrs (name == "whatsapp") {
-      # A year of history instead of 3 months, or as much as the phone hands
-      # out: it seems to stop at 3 years.
-      network.history_sync = {
-        request_full_sync = true;
-        full_sync_config.days_limit = 36500;
+      network = {
+        # A year of history instead of 3 months, or as much as the phone hands
+        # out: it seems to stop at 3 years.
+        history_sync = {
+          request_full_sync = true;
+          full_sync_config.days_limit = 36500;
+        };
+        # The names that people give themselves, without " (WA)": the inbox
+        # tells the networks apart.
+        displayname_template = ''{{or .BusinessName .PushName .Phone .RedactedPhone "Unknown user"}}'';
       };
     };
   };
@@ -154,6 +167,10 @@ in
               # the module drops nulls.
               redaction_retention_period = "1000y";
               experimental_features.msc2815_enabled = true;
+              # The bridged people's profiles have their phone numbers and what
+              # they say about themselves: not for everyone on the internet. The
+              # users here are all mine.
+              require_auth_for_profile_requests = true;
 
               turn_uris = [ "turn:turn.${config.meta.services.turn.baseDomain}:3478?transport=udp" "turn:turn.${config.meta.services.turn.baseDomain}:3478?transport=tcp" ];
               turn_shared_secret_path = "/run/credentials/matrix-synapse.service/turn";
@@ -209,6 +226,17 @@ in
           # *must not* be used here.
           locations = {
             "/_matrix".proxyPass = "http://[::1]:18008";
+            # The bridged people's profiles aren't for other servers either
+            # (require_auth_for_profile_requests above). Synapse has no setting
+            # for this that leaves them my own profile.
+            "= /_matrix/federation/v1/query/profile" = {
+              proxyPass = "http://[::1]:18008";
+              extraConfig = ''
+                if ($arg_user_id ~ "^(@|%40)(${concatStringsSep "|" (attrNames bridges)})") {
+                  return 403;
+                }
+              '';
+            };
             # Forward requests for e.g. SSO and password-resets.
             "/_synapse/client".proxyPass = "http://[::1]:18008";
             "/_synapse/admin" = {
