@@ -497,6 +497,38 @@
         "type": "github"
       }
     },
+    "mautrix-signal": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797466060,
+        "narHash": "sha256-7OzepIFn6AjHVucXseOV+g6JXDJ4cArYL8r4dziZe0o=",
+        "owner": "zebreus",
+        "repo": "mautrix-signal",
+        "rev": "6b94b1d9dccaaffdbbdf9a9ef7c9912c8d1888cf",
+        "type": "github"
+      },
+      "original": {
+        "owner": "zebreus",
+        "repo": "mautrix-signal",
+        "type": "github"
+      }
+    },
+    "mautrix-whatsapp": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797466107,
+        "narHash": "sha256-yTAOT22Oto+klOzEHiU1YmflHyGuUaZqjuBY4yn4/d4=",
+        "owner": "zebreus",
+        "repo": "mautrix-whatsapp",
+        "rev": "6810f498c3450b8ad82f31f67c5684f6997b25be",
+        "type": "github"
+      },
+      "original": {
+        "owner": "zebreus",
+        "repo": "mautrix-whatsapp",
+        "type": "github"
+      }
+    },
     "n50-camp": {
       "inputs": {
         "nixpkgs": [
@@ -694,6 +726,8 @@
         "inbox": "inbox",
         "lanzaboote": "lanzaboote",
         "maki": "maki",
+        "mautrix-signal": "mautrix-signal",
+        "mautrix-whatsapp": "mautrix-whatsapp",
         "n50-camp": "n50-camp",
         "nixos-wallpaper": "nixos-wallpaper",
         "nixpkgs": "nixpkgs_2",

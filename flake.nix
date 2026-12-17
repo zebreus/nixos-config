@@ -76,6 +76,15 @@
       url = "github:zebreus/inbox";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # With the history that upstream's backfill drops, like edits and votes.
+    mautrix-signal = {
+      url = "github:zebreus/mautrix-signal";
+      flake = false;
+    };
+    mautrix-whatsapp = {
+      url = "github:zebreus/mautrix-whatsapp";
+      flake = false;
+    };
     maki = {
       url = "github:tontinton/maki/v0.7.4";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -102,6 +111,8 @@
     , air-nix
     , hermes-agent
     , inbox
+    , mautrix-signal
+    , mautrix-whatsapp
     , maki
     , ...
     }:
@@ -120,6 +131,8 @@
               # Its skills are only in its source.
               hermes-agent-source = hermes-agent.outPath;
               maki = maki.packages.${prev.stdenv.hostPlatform.system}.default;
+              mautrix-signal = prev.mautrix-signal.overrideAttrs { src = mautrix-signal; };
+              mautrix-whatsapp = prev.mautrix-whatsapp.overrideAttrs { src = mautrix-whatsapp; };
             }
         )
       ];
