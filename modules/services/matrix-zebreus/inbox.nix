@@ -2,7 +2,7 @@
 # Hermes, and links Signal and WhatsApp on a web page: github:zebreus/inbox.
 # Takes the bridges, by name.
 bridges:
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   cfg = config.meta.self.matrixZebreus;
   port = 18011;
@@ -15,6 +15,11 @@ in
       matrix-zebreus_inbox_htpasswd.owner = "nginx";
       matrix-zebreus_inbox_login_hash = { };
     };
+
+    # The inbox's compiled dependencies, which the garbage collection would
+    # delete: each deploy that changes the inbox would build them again, on
+    # this small server.
+    system.extraDependencies = [ pkgs.inbox.cargoArtifacts ];
 
     isocon.inbox = {
       tcpPorts = [{ inherit port; ipv4 = false; ipv6 = true; }];
