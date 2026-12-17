@@ -1,0 +1,93 @@
+Lets fallocate(2) take FALLOC_FL_KEEP_SIZE, which gVisor rejects with
+EOPNOTSUPP. go.mau.fi/util preallocates the temporary files of the mautrix
+bridges with it, so they lost every big attachment.
+
+Upgrading past gvisor/gvisor#17499 (merged 2026-11-13, after
+release-20261019.0): it limits the sentry's own seccomp filter for fallocate to
+mode 0 and PUNCH_HOLE|KEEP_SIZE. This patch must then also allow KEEP_SIZE in
+runsc/boot/filter/config/config_main.go, or files that the sentry handles
+directly (directfs, donated host FDs) trap on it.
+
+--- a/pkg/sentry/syscalls/linux/sys_file.go
++++ b/pkg/sentry/syscalls/linux/sys_file.go
+@@ -1717,7 +1717,9 @@
+ 	if !file.IsWritable() {
+ 		return 0, nil, linuxerr.EBADF
+ 	}
+-	if mode != 0 {
++	// FALLOC_FL_KEEP_SIZE allocates without changing the file size. Programs
++	// use it to preallocate files they are about to write.
++	if mode&^linux.FALLOC_FL_KEEP_SIZE != 0 {
+ 		return 0, nil, linuxerr.ENOTSUP
+ 	}
+ 	if offset < 0 || length <= 0 {
+--- a/pkg/sentry/fsimpl/tmpfs/regular_file.go
++++ b/pkg/sentry/fsimpl/tmpfs/regular_file.go
+@@ -535,8 +535,10 @@
+ 		return err
+ 	}
+ 
++	// With FALLOC_FL_KEEP_SIZE, pages past EOF stay allocated, as in Linux.
++	// Truncation and release free them.
+ 	oldSize := rf.size.Load()
+-	if oldSize >= newSize {
++	if oldSize >= newSize || mode&linux.FALLOC_FL_KEEP_SIZE != 0 {
+ 		return nil
+ 	}
+ 	return rf.growLocked(newSize)
+--- a/pkg/sentry/fsimpl/gofer/gofer.go
++++ b/pkg/sentry/fsimpl/gofer/gofer.go
+@@ -1515,7 +1515,7 @@
+ 
+ // doAllocate performs an allocate operation on d. Note that d.inode.metadataMu will
+ // be held when allocate is called.
+-func (d *dentry) doAllocate(ctx context.Context, offset, length uint64, allocate func() error) error {
++func (d *dentry) doAllocate(ctx context.Context, mode, offset, length uint64, allocate func() error) error {
+ 	d.inode.metadataMu.Lock()
+ 	defer d.inode.metadataMu.Unlock()
+ 
+@@ -1529,7 +1529,9 @@
+ 	if err != nil {
+ 		return err
+ 	}
+-	d.inode.updateSizeLocked(size)
++	if mode&linux.FALLOC_FL_KEEP_SIZE == 0 {
++		d.inode.updateSizeLocked(size)
++	}
+ 	if d.inode.cachedMetadataAuthoritative() {
+ 		d.touchCMtimeLocked()
+ 	}
+--- a/pkg/sentry/fsimpl/gofer/regular_file.go
++++ b/pkg/sentry/fsimpl/gofer/regular_file.go
+@@ -101,7 +101,7 @@
+ // Allocate implements vfs.FileDescriptionImpl.Allocate.
+ func (fd *regularFileFD) Allocate(ctx context.Context, mode, offset, length uint64) error {
+ 	d := fd.dentry()
+-	return d.doAllocate(ctx, offset, length, func() error {
++	return d.doAllocate(ctx, mode, offset, length, func() error {
+ 		return d.inode.allocate(ctx, mode, offset, length)
+ 	})
+ }
+--- a/pkg/sentry/fsimpl/gofer/special_file.go
++++ b/pkg/sentry/fsimpl/gofer/special_file.go
+@@ -200,7 +200,7 @@
+ func (fd *specialFileFD) Allocate(ctx context.Context, mode, offset, length uint64) error {
+ 	if fd.isRegularFile {
+ 		d := fd.dentry()
+-		return d.doAllocate(ctx, offset, length, func() error {
++		return d.doAllocate(ctx, mode, offset, length, func() error {
+ 			return fd.handle.allocate(ctx, mode, offset, length)
+ 		})
+ 	}
+--- a/runsc/fsgofer/filter/config/config_main.go
++++ b/runsc/fsgofer/filter/config/config_main.go
+@@ -251,7 +251,8 @@
+ var lisafsFilters = seccomp.MakeSyscallRules(map[uintptr]seccomp.SyscallRule{
+ 	unix.SYS_FALLOCATE: seccomp.PerArg{
+ 		seccomp.AnyValue{},
+-		seccomp.EqualTo(0),
++		// The sentry forwards FALLOC_FL_KEEP_SIZE.
++		seccomp.BitsAllowlist(unix.FALLOC_FL_KEEP_SIZE),
+ 	},
+ 	unix.SYS_FGETXATTR: seccomp.PerArg{
+ 		seccomp.NonNegativeFD{},
