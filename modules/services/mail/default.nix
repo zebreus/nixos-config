@@ -116,6 +116,12 @@ in
                   "else" = "true";
                 };
                 MtaStageData.maxMessageSize."else" = toString maxMessageSize;
+                # A connection may carry the biggest message, also over a slow
+                # link, instead of 250 MB in 10 minutes.
+                MtaInboundSession = {
+                  transferLimit."else" = toString maxMessageSize;
+                  maxDuration."else" = "1h";
+                };
                 Email = {
                   inherit maxMessageSize;
                   maxAttachmentSize = maxMessageSize;
@@ -147,6 +153,18 @@ in
                     description = "Stalwart Web Interface";
                     resourceUrl = "file://${config.services.stalwart.package.webui}/webui.zip";
                     urlPrefix = [ "/admin" "/account" ];
+                  };
+                };
+                # Only the limit per IP. Stalwart's default limit of 25 mails an
+                # hour from a sender domain to a recipient deferred bursts, like
+                # greylisting; spam goes to Junk instead.
+                MtaInboundThrottle = {
+                  reconcile = true;
+                  match = [ "description" ];
+                  objects.ip = {
+                    description = "Sender IP throttle";
+                    key = [ "remoteIp" ];
+                    rate = { count = 5; period = 1000; };
                   };
                 };
                 NetworkListener = {
