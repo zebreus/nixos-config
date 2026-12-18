@@ -134,9 +134,10 @@ in
                 # The rules from nixpkgs instead of GitHub's latest, which
                 # stalwart-provision-finish loads.
                 SpamSettings.spamFilterRulesUrl = "file://${config.services.stalwart.package.spam-filter}/spam-filter-rules.json.gz";
-                # Spammers can push a big provider's shared mail server over
-                # the abuse limit, so its ban ends after a day instead of never.
-                Security.abuseBanPeriod = 24 * 60 * 60 * 1000;
+                # Bans end after a day instead of never: spammers can push a
+                # big provider's shared mail server over the abuse limit, and
+                # a client retrying an old password can lock out its network.
+                Security = lib.genAttrs [ "abuseBanPeriod" "authBanPeriod" "loiterBanPeriod" "scanBanPeriod" ] (_: 24 * 60 * 60 * 1000);
               };
               objects = {
                 # The web interface from nixpkgs instead of GitHub's latest.
