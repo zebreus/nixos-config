@@ -4,6 +4,9 @@ let
   inherit (cfg) baseDomain;
   mailFqdn = "mail.${baseDomain}";
   certDirectory = config.security.acme.certs.${mailFqdn}.directory;
+  # The certificate's key is fixed instead of new at every renewal, because
+  # the TLSA record in ./dns.nix pins it. ${mailFqdn}.csr is made with it.
+  tlsKey = "${builtins.replaceStrings [ "." ] [ "_" ] mailFqdn}_tls_key";
   monitoring = config.meta.machines.${config.meta.services.monitoring.host};
 
   # The mail domains, each with the secret of its DKIM key.
@@ -54,7 +57,10 @@ let
 in
 {
   config = lib.mkIf cfg.enable {
-    age.secrets = lib.genAttrs ([ "stalwart_admin_password" ] ++ lib.attrValues dkimKeys ++ passwordHashes) (_: { });
+    age.secrets = lib.genAttrs ([ "stalwart_admin_password" ] ++ lib.attrValues dkimKeys ++ passwordHashes) (_: { }) // {
+      # The ACME service copies it next to the certificate.
+      ${tlsKey}.owner = "acme";
+    };
 
     # Stalwart in a gVisor sandbox.
     isocon.mail = {
@@ -290,9 +296,14 @@ in
         };
       };
     };
-    # The container gets the certificate as a credential, which it only reads
-    # when it starts.
-    security.acme.certs.${mailFqdn}.reloadServices = [ "isocon-mail.service" ];
+    security.acme.certs.${mailFqdn} = {
+      # Only gets the request signed, so the key stays.
+      csr = "${./. + "/${mailFqdn}.csr"}";
+      csrKey = config.age.secrets.${tlsKey}.path;
+      # The container gets the certificate as a credential, which it only
+      # reads when it starts.
+      reloadServices = [ "isocon-mail.service" ];
+    };
     systemd.services.isocon-mail = {
       wants = [ "acme-${mailFqdn}.service" ];
       after = [ "acme-${mailFqdn}.service" ];

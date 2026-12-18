@@ -56,6 +56,11 @@ in
         ; Main mail entry
         mail IN A ${mailServer.staticIp4}
         mail IN AAAA ${mailServer.staticIp6}
+        ; DANE: senders that check it only take the fixed key of the
+        ; certificate, see security.acme in ./default.nix.
+        _25._tcp.mail IN TLSA 3 1 1 ${publicKeys.mail_zebre_us_tls_spki_sha256}
+        ; The key lego made, until the certificate with the fixed one is out.
+        _25._tcp.mail IN TLSA 3 1 1 2eaf523260d04407e32ddf16e75b70d5f3d4a40f199a7262c11af4b9c4c7ea98
 
       '') + ''
         ; Records for mail

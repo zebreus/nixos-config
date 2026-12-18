@@ -153,6 +153,9 @@ with import ./public-keys.nix;
   "himmel_mail_passwordhash".publicKeys = [ recovery ] ++ mailServers;
   # Stalwart's fallback administrator, which provisions it.
   "stalwart_admin_password".publicKeys = [ recovery lennart ] ++ mailServers;
+  # The fixed TLS key of mail.zebre.us, which its TLSA record pins. The CSR
+  # next to the mail module is made with it.
+  "mail_zebre_us_tls_key".publicKeys = [ recovery blanderdash ];
   # The account that fills the calendars from feeds, generated like the VPN mail
   # passwords.
   "feeds_mail_password".publicKeys = [ recovery ] ++ mailServers;
