@@ -24,6 +24,7 @@
     ./photos
     ./rudelshopping
     ./suckmore-org
+    ./vaultwarden
     ./vpn
     ./vpn-gateway
   ];

@@ -31,6 +31,12 @@ let
       aliases = [ ];
       catchAll = [ ];
     };
+    # Sends Vaultwarden's mails (../vaultwarden).
+    "vaultwarden@${baseDomain}" = {
+      passwordHash = "vaultwarden_mail_passwordhash";
+      aliases = [ ];
+      catchAll = [ ];
+    };
   } // lib.listToAttrs (map
     (machine: lib.nameValuePair "root@${machine.fqdn}" {
       passwordHash = "${machine.name}_mail_passwordhash";

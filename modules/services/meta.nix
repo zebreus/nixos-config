@@ -25,6 +25,7 @@
     ./photos/meta.nix
     ./rudelshopping/meta.nix
     ./suckmore-org/meta.nix
+    ./vaultwarden/meta.nix
     ./vpn/meta.nix
     ./vpn-gateway/meta.nix
   ];

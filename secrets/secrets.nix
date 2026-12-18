@@ -87,6 +87,7 @@ with import ./public-keys.nix;
   "knot_restic_password".publicKeys = [ recovery blanderdash lennart ];
   "hermes_restic_password".publicKeys = [ recovery kashenblade lennart ];
   "inbox_restic_password".publicKeys = [ recovery kashenblade lennart ];
+  "vaultwarden_restic_password".publicKeys = [ recovery blanderdash lennart ];
   # MARKER_RESTIC_SECRETS
 
   # This is secret because it contains information about the infrastructure of other people
@@ -156,6 +157,9 @@ with import ./public-keys.nix;
   # passwords.
   "feeds_mail_password".publicKeys = [ recovery ] ++ mailServers;
   "feeds_mail_passwordhash".publicKeys = [ recovery ] ++ mailServers;
+  # Vaultwarden's account for its mails, generated the same way.
+  "vaultwarden_mail_password".publicKeys = [ recovery blanderdash ];
+  "vaultwarden_mail_passwordhash".publicKeys = [ recovery ] ++ mailServers;
   "glouble_dkim_rsa".publicKeys = [ recovery ] ++ mailServers;
   "glouble_dkim_rsa_pub".publicKeys = [ recovery ] ++ mailServers;
   "glouble_mail_password".publicKeys = [ recovery glouble ];
