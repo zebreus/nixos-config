@@ -9,6 +9,15 @@ let
   # The mail server is named directly by the service; atMostOne ⇒ may be null.
   mailHost = config.meta.services.mail.host;
   mailServer = config.meta.machines.${mailHost};
+
+  # MTA-STS, whose policy ./default.nix serves (the id changes with it), and
+  # where senders report TLS problems with it or DANE. Stalwart reads the
+  # reports to postmaster@.
+  tlsRecords = ''
+    _mta-sts IN TXT ${quoteTxtEntry "v=STSv1; id=20261218"}
+    mta-sts IN CNAME mail.zebre.us.
+    _smtp._tls IN TXT ${quoteTxtEntry "v=TLSRPTv1; rua=mailto:postmaster@zebre.us"}
+  '';
 in
 {
   config.modules.dns.zones = {
@@ -31,6 +40,7 @@ in
       _carddav._tcp IN SRV 0 0 0 .
       _carddavs._tcp IN SRV 0 5 443 mail.zebre.us.
       _jmap._tcp IN SRV 0 5 443 mail.zebre.us.
+      ${tlsRecords}
     ''
     +
     (builtins.concatStringsSep "\n" (
@@ -59,8 +69,6 @@ in
         ; DANE: senders that check it only take the fixed key of the
         ; certificate, see security.acme in ./default.nix.
         _25._tcp.mail IN TLSA 3 1 1 ${publicKeys.mail_zebre_us_tls_spki_sha256}
-        ; The key lego made, until the certificate with the fixed one is out.
-        _25._tcp.mail IN TLSA 3 1 1 2eaf523260d04407e32ddf16e75b70d5f3d4a40f199a7262c11af4b9c4c7ea98
 
       '') + ''
         ; Records for mail
@@ -80,6 +88,7 @@ in
         _carddav._tcp IN SRV 0 0 0 .
         _carddavs._tcp IN SRV 0 5 443 mail.zebre.us.
         _jmap._tcp IN SRV 0 5 443 mail.zebre.us.
+        ${tlsRecords}
       '';
 
     # An event domain
@@ -101,6 +110,7 @@ in
       _carddav._tcp IN SRV 0 0 0 .
       _carddavs._tcp IN SRV 0 5 443 mail.zebre.us.
       _jmap._tcp IN SRV 0 5 443 mail.zebre.us.
+      ${tlsRecords}
     '';
   };
 }

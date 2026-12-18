@@ -1,4 +1,4 @@
-{ lib, config, ... }:
+{ lib, config, pkgs, ... }:
 let
   cfg = config.meta.self.mail;
   inherit (cfg) baseDomain;
@@ -9,8 +9,10 @@ let
   tlsKey = "${builtins.replaceStrings [ "." ] [ "_" ] mailFqdn}_tls_key";
   monitoring = config.meta.machines.${config.meta.services.monitoring.host};
 
-  # The mail domains, each with the secret of its DKIM key.
-  dkimKeys = lib.genAttrs [ baseDomain config.meta.infraDomain "darmfest.de" ]
+  # The mail domains besides the machines' ones, which also have MTA-STS.
+  domains = [ baseDomain config.meta.infraDomain "darmfest.de" ];
+  # All mail domains, each with the secret of its DKIM key.
+  dkimKeys = lib.genAttrs domains
     (domain: "${builtins.replaceStrings [ "." "-" ] [ "_" "_" ] domain}_dkim_rsa")
   // lib.listToAttrs (map (machine: lib.nameValuePair machine.fqdn "${machine.name}_dkim_rsa") config.meta.managedMachines);
 
@@ -294,6 +296,20 @@ in
           proxyWebsockets = true;
           extraConfig = "client_max_body_size ${toString maxMessageSize};";
         };
+      };
+      # The MTA-STS policy of all the domains. When it changes, so does the id
+      # in their _mta-sts records in ./dns.nix. In testing mode, senders only
+      # report TLS problems.
+      virtualHosts."mta-sts.${baseDomain}" = {
+        serverAliases = map (domain: "mta-sts.${domain}") (lib.remove baseDomain domains);
+        enableACME = true;
+        forceSSL = true;
+        locations."= /.well-known/mta-sts.txt".alias = pkgs.writeText "mta-sts.txt" ''
+          version: STSv1
+          mode: testing
+          mx: ${mailFqdn}
+          max_age: 86400
+        '';
       };
     };
     security.acme.certs.${mailFqdn} = {
