@@ -4,14 +4,14 @@ let
   domain = "${cfg.subDomain}.${cfg.baseDomain}";
   # All mail to this domain reaches lennart (../mail).
   mailDomain = config.meta.services.mail.baseDomain;
-  sender = "vaultwarden@${mailDomain}";
+  sender = "warden@${mailDomain}";
   port = 8222;
 in
 {
   imports = [ ./dns.nix ];
 
   config = lib.mkIf cfg.enable {
-    age.secrets.vaultwarden_mail_password = { };
+    age.secrets.warden_mail_password = { };
 
     isocon.vaultwarden = {
       tcpPorts = [{ inherit port; }];
@@ -22,7 +22,7 @@ in
       ];
       # The SQLite database, attachments, sends and the key that signs logins.
       persist = [{ path = "/var/lib/vaultwarden"; backup = true; }];
-      credentials.smtp_password = config.age.secrets.vaultwarden_mail_password.path;
+      credentials.smtp_password = config.age.secrets.warden_mail_password.path;
       config = {
         system.stateVersion = "26.11";
         services.vaultwarden = {

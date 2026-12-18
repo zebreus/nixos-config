@@ -161,8 +161,8 @@ with import ./public-keys.nix;
   "feeds_mail_password".publicKeys = [ recovery ] ++ mailServers;
   "feeds_mail_passwordhash".publicKeys = [ recovery ] ++ mailServers;
   # Vaultwarden's account for its mails, generated the same way.
-  "vaultwarden_mail_password".publicKeys = [ recovery blanderdash ];
-  "vaultwarden_mail_passwordhash".publicKeys = [ recovery ] ++ mailServers;
+  "warden_mail_password".publicKeys = [ recovery blanderdash ];
+  "warden_mail_passwordhash".publicKeys = [ recovery ] ++ mailServers;
   "glouble_dkim_rsa".publicKeys = [ recovery ] ++ mailServers;
   "glouble_dkim_rsa_pub".publicKeys = [ recovery ] ++ mailServers;
   "glouble_mail_password".publicKeys = [ recovery glouble ];

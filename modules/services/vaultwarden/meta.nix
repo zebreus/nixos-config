@@ -8,7 +8,7 @@ import ../../helpers/meta-service.nix "vaultwarden" ({ lib, ... }: {
     };
     subDomain = lib.mkOption {
       type = lib.types.str;
-      default = "pass";
+      default = "warden";
       description = "Subdomain for the Vaultwarden server";
     };
   };

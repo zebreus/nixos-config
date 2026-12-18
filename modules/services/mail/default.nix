@@ -35,8 +35,8 @@ let
       catchAll = [ ];
     };
     # Sends Vaultwarden's mails (../vaultwarden).
-    "vaultwarden@${baseDomain}" = {
-      passwordHash = "vaultwarden_mail_passwordhash";
+    "warden@${baseDomain}" = {
+      passwordHash = "warden_mail_passwordhash";
       aliases = [ ];
       catchAll = [ ];
     };
