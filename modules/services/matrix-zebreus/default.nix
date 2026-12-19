@@ -77,11 +77,16 @@ let
       };
     } // optionalAttrs (name == "whatsapp") {
       network = {
-        # A year of history instead of 3 months, or as much as the phone hands
-        # out: it seems to stop at 3 years.
+        # All of the history instead of 3 months, as far as the phone hands it
+        # out. The bridge only sends the limits along when all are set, and the
+        # phone then stops at a year. 10240 is whatsmeow's own quota.
         history_sync = {
           request_full_sync = true;
-          full_sync_config.days_limit = 36500;
+          full_sync_config = {
+            days_limit = 36500;
+            size_mb_limit = 10240;
+            storage_quota_mb = 10240;
+          };
         };
         # The names that people give themselves, without " (WA)": the inbox
         # tells the networks apart.
