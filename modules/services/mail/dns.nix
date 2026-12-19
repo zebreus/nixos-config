@@ -18,6 +18,14 @@ let
     mta-sts IN CNAME mail.zebre.us.
     _smtp._tls IN TXT ${quoteTxtEntry "v=TLSRPTv1; rua=mailto:postmaster@zebre.us"}
   '';
+
+  # All _dmarc records send their reports to postmaster@zebre.us, where
+  # Stalwart reads them. For the domains besides zebre.us, senders only do
+  # that when zebre.us allows it with these records (RFC 7489 7.1).
+  reportAuthorizations = lib.concatMapStrings
+    (domain: "${domain}._report._dmarc IN TXT ${quoteTxtEntry "v=DMARC1"}\n")
+    ([ config.meta.infraDomain "darmfest.de" ]
+      ++ map (machine: "${machine.name}.${config.meta.infraDomain}") machinesThatCanReceiveMail);
 in
 {
   config.modules.dns.zones = {
@@ -26,7 +34,7 @@ in
       ; Records for mail
       @ IN TXT ${quoteTxtEntry "v=spf1 a:mail.zebre.us -all"}
       mail IN TXT ${quoteTxtEntry "v=spf1 a:mail.zebre.us -all"}
-      _dmarc IN TXT ${quoteTxtEntry "v=DMARC1; p=reject; fo=1; adkim=s; aspf=s; ri=86400; rua=mailto:dmarc-reports@zebre.us; ruf=mailto:dmarc-reports@zebre.us"}
+      _dmarc IN TXT ${quoteTxtEntry "v=DMARC1; p=reject; fo=1; adkim=s; aspf=s; ri=86400; rua=mailto:postmaster@zebre.us; ruf=mailto:postmaster@zebre.us"}
       mail._domainkey IN TXT ${quoteTxtEntry "v=DKIM1; k=rsa; s=email; p=${publicKeys.antibuild_ing_dkim}"}
       @ IN MX 30 mail.zebre.us.
       ; Autodiscovery. Only implicit TLS, nothing on 587 and 143:
@@ -48,7 +56,7 @@ in
         # TODO: Verify that autodiscovery works like this
         (machine: ''
           ; Mail records for ${machine.name}
-          _dmarc.${machine.name} TXT ${quoteTxtEntry "v=DMARC1; p=reject; fo=1; adkim=s; aspf=s; ri=86400; rua=mailto:dmarc-reports@zebre.us; ruf=mailto:dmarc-reports@zebre.us"}
+          _dmarc.${machine.name} TXT ${quoteTxtEntry "v=DMARC1; p=reject; fo=1; adkim=s; aspf=s; ri=86400; rua=mailto:postmaster@zebre.us; ruf=mailto:postmaster@zebre.us"}
           ${machine.name} TXT ${quoteTxtEntry "v=spf1 a:mail.zebre.us -all"}
           mail._domainkey.${machine.name} TXT ${quoteTxtEntry "v=DKIM1; k=rsa; s=email; p=${publicKeys."${machine.name}_dkim"}"}
           ${machine.name} MX 30 mail.zebre.us.
@@ -74,7 +82,8 @@ in
         ; Records for mail
         @ IN TXT ${quoteTxtEntry "v=spf1 a:mail.zebre.us -all"}
         mail IN TXT ${quoteTxtEntry "v=spf1 a:mail.zebre.us -all"}
-        _dmarc IN TXT ${quoteTxtEntry "v=DMARC1; p=reject; fo=1; adkim=s; aspf=s; ri=86400; rua=mailto:dmarc-reports@zebre.us; ruf=mailto:dmarc-reports@zebre.us"}
+        _dmarc IN TXT ${quoteTxtEntry "v=DMARC1; p=reject; fo=1; adkim=s; aspf=s; ri=86400; rua=mailto:postmaster@zebre.us; ruf=mailto:postmaster@zebre.us"}
+        ${reportAuthorizations}
         mail._domainkey IN TXT ${quoteTxtEntry "v=DKIM1; k=rsa; s=email; p=${publicKeys.zebre_us_dkim}"}
         @ IN MX 30 mail.zebre.us.
         ; Autodiscovery. Only implicit TLS, nothing on 587 and 143:
@@ -96,7 +105,7 @@ in
       ; Records for mail
       @ IN TXT ${quoteTxtEntry "v=spf1 a:mail.zebre.us -all"}
       mail IN TXT ${quoteTxtEntry "v=spf1 a:mail.zebre.us -all"}
-      _dmarc IN TXT ${quoteTxtEntry "v=DMARC1; p=reject; fo=1; adkim=s; aspf=s; ri=86400; rua=mailto:dmarc-reports@zebre.us; ruf=mailto:dmarc-reports@zebre.us"}
+      _dmarc IN TXT ${quoteTxtEntry "v=DMARC1; p=reject; fo=1; adkim=s; aspf=s; ri=86400; rua=mailto:postmaster@zebre.us; ruf=mailto:postmaster@zebre.us"}
       mail._domainkey IN TXT ${quoteTxtEntry "v=DKIM1; k=rsa; s=email; p=${publicKeys.darmfest_de_dkim}"}
       @ IN MX 30 mail.zebre.us.
       ; Autodiscovery. Only implicit TLS, nothing on 587 and 143:
