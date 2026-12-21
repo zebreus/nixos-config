@@ -1,0 +1,15 @@
+[package]
+name = "gmail-send"
+version = "0.1.0"
+edition = "2024"
+description = "Sends the mails that Stalwart hands over in an MTA hook through the Gmail API"
+license = "AGPL-3.0-or-later"
+
+[dependencies]
+anyhow = "1"
+form_urlencoded = "1"
+mail-parser = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tiny_http = "0.12"
+ureq = { version = "3", features = ["json"] }

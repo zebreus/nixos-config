@@ -59,7 +59,7 @@ let
 in
 {
   config = lib.mkIf cfg.enable {
-    age.secrets = lib.genAttrs ([ "stalwart_admin_password" ] ++ lib.attrValues dkimKeys ++ passwordHashes) (_: { }) // {
+    age.secrets = lib.genAttrs ([ "stalwart_admin_password" "gmail_send_credentials" ] ++ lib.attrValues dkimKeys ++ passwordHashes) (_: { }) // {
       # The ACME service copies it next to the certificate.
       ${tlsKey}.owner = "acme";
     };
@@ -82,6 +82,7 @@ in
         admin = config.age.secrets.stalwart_admin_password.path;
         tls_cert = "${certDirectory}/fullchain.pem";
         tls_key = "${certDirectory}/key.pem";
+        gmail_send_credentials = config.age.secrets.gmail_send_credentials.path;
       } // lib.genAttrs (lib.attrValues dkimKeys ++ passwordHashes) (secret: config.age.secrets.${secret}.path);
       config = { config, pkgs, ... }:
         let
@@ -97,6 +98,16 @@ in
           url = "http://127.0.0.1:${toString httpPort}";
         in
         {
+          imports = [ ./gmail-send/module.nix ];
+
+          # My Gmail address, for which the server may only send.
+          services.gmail-send = {
+            enable = true;
+            account = "lennart@${baseDomain}";
+            address = "lennarteichhorn@gmail.com";
+            credentials = "gmail_send_credentials";
+          };
+
           services.stalwart = {
             enable = true;
             package = pkgs.stalwart_1;
@@ -296,6 +307,9 @@ in
           proxyWebsockets = true;
           extraConfig = "client_max_body_size ${toString maxMessageSize};";
         };
+        # gmail-send's home page and privacy policy, which Google wants before
+        # it lets it send for longer than a week.
+        locations."/gmail-send/".alias = "${./gmail-send/site}/";
       };
       # The MTA-STS policy of all the domains. When it changes, so does the id
       # in their _mta-sts records in ./dns.nix. In testing mode, senders only

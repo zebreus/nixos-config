@@ -133,6 +133,7 @@
               maki = maki.packages.${prev.stdenv.hostPlatform.system}.default;
               mautrix-signal = prev.mautrix-signal.overrideAttrs { src = mautrix-signal; };
               mautrix-whatsapp = prev.mautrix-whatsapp.overrideAttrs { src = mautrix-whatsapp; };
+              gmail-send = final.callPackage ./modules/services/mail/gmail-send/package.nix { };
             }
         )
       ];
@@ -297,6 +298,14 @@
         generate-docs = pkgs.callPackage ./scripts/generate-docs.nix { };
         generate-installer = pkgs.callPackage ./scripts/generate-installer.nix { };
         generate-raspi-image = pkgs.callPackage ./scripts/generate-raspi-image.nix { };
+
+        # Its authorize command makes the credentials for it.
+        inherit (pkgs) gmail-send;
+      };
+
+      checks.x86_64-linux = {
+        gmail-send = pkgs.gmail-send.tests.cargo;
+        gmail-send-nixos = pkgs.testers.runNixOSTest (import ./modules/services/mail/gmail-send/test.nix stalwart-module);
       };
 
       formatter.x86_64-linux = pkgs.nixpkgs-fmt;
