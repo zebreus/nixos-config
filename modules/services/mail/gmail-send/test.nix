@@ -1,5 +1,6 @@
-# Stalwart with nixpkgs' test settings, the bridge for alice, and a fake
-# Google that keeps the mail it gets.
+# Stalwart with nixpkgs' test settings, the bridge for alice, a fake Google
+# that keeps the mail it gets, and the bridge's metrics in Prometheus, through
+# an OpenTelemetry collector like the monitoring's.
 stalwart-module:
 let
   domain = "acme.test";
@@ -29,6 +30,23 @@ in
       address = "alice@gmail.example";
       credentials = "${pkgs.writeText "credentials" credentials}";
       api = "http://127.0.0.1:8090";
+      metrics = "http://127.0.0.1:4318/v1/metrics";
+    };
+
+    services.opentelemetry-collector = {
+      enable = true;
+      settings = {
+        receivers.otlp.protocols.http.endpoint = "127.0.0.1:4318";
+        exporters."otlp_http/prometheus".endpoint = "http://127.0.0.1:9090/api/v1/otlp";
+        service.pipelines.metrics = {
+          receivers = [ "otlp" ];
+          exporters = [ "otlp_http/prometheus" ];
+        };
+      };
+    };
+    services.prometheus = {
+      enable = true;
+      extraFlags = [ "--web.enable-otlp-receiver" ];
     };
 
     systemd.services.fake-google = {
@@ -100,6 +118,7 @@ in
 
   testScript = ''
     import base64
+    import json
     import shlex
 
     alice = ["alice@${domain}", "Aslkjfvnskdjfbn1!"]
@@ -151,5 +170,24 @@ in
     with subtest("Only alice may send as the address"):
         reply = send(["bob@${domain}", "Ogisdhlbjknsgfbn1!"], "alice@gmail.example", ["bob@${domain}"], b"\r\n")
         assert reply.startswith("5"), reply
+
+    with subtest("Prometheus has the mails by result and when the token worked"):
+        def prometheus(query):
+            command = ["curl", "-sf", "http://127.0.0.1:9090/api/v1/query", "--data-urlencode", f"query={query}"]
+            return json.loads(machine.succeed(shlex.join(command)))["data"]["result"]
+
+        def counted(_):
+            result = prometheus('gmail_send_mails_total{job="gmail-send"}')
+            mails = {series["metric"]["result"]: series["value"][1] for series in result}
+            return mails == {"permanent": "1", "sent": "1", "temporary": "1"}
+
+        # Its first try was before the fake Google started, the next one comes
+        # after a minute.
+        def refreshed(_):
+            return prometheus("time() - gmail_send_token_refreshed_seconds < 300") != []
+
+        machine.wait_for_open_port(9090)
+        retry(counted, 60)
+        retry(refreshed, 120)
   '';
 }

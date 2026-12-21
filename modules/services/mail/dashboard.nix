@@ -14,6 +14,9 @@ let
   ) counters;
   perHour = increase "1h";
   gauge = metric: ''sum(stalwart_${metric}{job="stalwart"}) or vector(0)'';
+  # The mails that ./gmail-send handled with `result` in `range`. Its counters
+  # start at zero, so increase() sees all of their growth.
+  gmail = result: range: ''round(sum(increase(gmail_send_mails_total{job="gmail-send",result="${result}"}[${range}]))) or vector(0)'';
   p95 = histogram: ''histogram_quantile(0.95, sum by (le) (rate(stalwart_${histogram}_seconds_bucket{job="stalwart"}[$__rate_interval])))'';
 
   # A number for the chosen time range.
@@ -67,6 +70,17 @@ let
       (query (p95 "smtp_request_time") "SMTP")
       (query (p95 "imap_request_time") "IMAP")
       (query (p95 "http_request_time") "HTTP")
+    ]))
+    (stat "Sent through Gmail" (gmail "sent" "$__range"))
+    # The bridge gets a token every hour, or every minute after a failure. No
+    # data means that the bridge sends no metrics.
+    (lib.recursiveUpdate
+      (stat "Since the last Gmail token" ''time() - max(gmail_send_token_refreshed_seconds{job="gmail-send"})'')
+      { fieldConfig.defaults.unit = "s"; })
+    (wide (graph "Mail through Gmail per hour" "short" [
+      (query (gmail "sent" "1h") "Sent")
+      (query (gmail "temporary" "1h") "Retried later")
+      (query (gmail "permanent" "1h") "Refused")
     ]))
   ];
 in

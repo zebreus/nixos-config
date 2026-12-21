@@ -106,6 +106,7 @@ in
             account = "lennart@${baseDomain}";
             address = "lennarteichhorn@gmail.com";
             credentials = "gmail_send_credentials";
+            metrics = "http://[${monitoring.antibuildingIp6}]:4318/v1/metrics";
           };
 
           services.stalwart = {

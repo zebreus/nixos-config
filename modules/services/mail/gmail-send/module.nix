@@ -47,6 +47,18 @@ in
       default = "https://gmail.googleapis.com";
       description = "The Gmail API.";
     };
+
+    metrics = mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      example = "http://collector:4318/v1/metrics";
+      description = ''
+        An OpenTelemetry collector's OTLP/HTTP endpoint for metrics, which gets
+        them every minute: `gmail_send_mails_total` by result, and
+        `gmail_send_token_refreshed_seconds`, when the bridge last got an
+        access token, which it tries every hour.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -81,6 +93,8 @@ in
       environment = {
         GMAIL_SEND_LISTEN = cfg.listen;
         GMAIL_SEND_API = cfg.api;
+      } // lib.optionalAttrs (cfg.metrics != null) {
+        GMAIL_SEND_METRICS = cfg.metrics;
       };
       serviceConfig = {
         ExecStart = lib.getExe cfg.package;
