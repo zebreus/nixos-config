@@ -200,7 +200,7 @@ in
                 # filter checks it like other mail, after Gmail kept its spam.
                 SpamRule = {
                   match = [ "name" ];
-                  objects.gmailForward = variant "Any" {
+                  objects.gmail-forward = variant "Any" {
                     name = "GMAIL_FORWARD";
                     condition = {
                       match = [{
@@ -215,7 +215,7 @@ in
                 };
                 SpamTag = {
                   match = [ "tag" ];
-                  objects.gmailForward = variant "Score" { tag = "GMAIL_FORWARD"; score = -2.0; };
+                  objects.gmail-forward-score = variant "Score" { tag = "GMAIL_FORWARD"; score = -2.0; };
                 };
                 NetworkListener = {
                   reconcile = true;
