@@ -11,7 +11,7 @@
 
   nix.settings = {
     max-jobs = 1;
-    cores = 2;
+    cores = 6;
   };
   # The containers leave about 5 GB, less than building the patched Stalwart
   # (../../modules/services/mail/stalwart.nix) needs.
