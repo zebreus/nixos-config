@@ -114,13 +114,16 @@ in
             # With JMAP identities for the addresses that accounts may send as
             # by SMTP's rules, like the Gmail address, and JMAP sending through
             # gmail-send (./stalwart-jmap-senders.patch). As no cache has it,
-            # the server builds it, with thin LTO for less time and memory.
+            # the server builds it, with thin LTO for less time and memory, and
+            # two jobs at a time, as the containers leave only about 5 GB.
             package = pkgs.stalwart_1.overrideAttrs (old: {
               patches = old.patches or [ ] ++ [ ./stalwart-jmap-senders.patch ];
               env = old.env // {
                 CARGO_PROFILE_RELEASE_LTO = "thin";
                 CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "16";
               };
+              # Cargo's -j, see cargoBuildHook.
+              preBuild = "NIX_BUILD_CORES=2\n" + old.preBuild or "";
             });
             stateVersion = "26.11";
             url = "https://${mailFqdn}";
