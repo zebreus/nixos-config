@@ -121,7 +121,7 @@ in
               base_url = "https://slopfarm.de/v1";
               api_mode = "chat_completions";
               key_env = "SLOPFARM_API_KEY";
-              default = "slopfarm/recommended-option";
+              default = "slopfarm/walled-garden";
             };
             # Its list of models from Nous, useless with slopfarm.
             settings.model_catalog.enabled = false;
