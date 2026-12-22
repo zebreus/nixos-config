@@ -1,0 +1,123 @@
+JMAP for addresses that SMTP lets accounts send as, without them being theirs.
+
+Stalwart's JMAP only allows identities for an account's own addresses, while
+SMTP also lets it send as those for which MtaStageAuth's mustMatchSender is
+false. With this, Identity/set accepts and Identity/get keeps identities for
+those too, and EmailSubmission/set reports a mail as sent when Stalwart takes
+it with a 2xx reply without queueing it, as when an MTA hook sends it itself,
+which SMTP clients see as sent too.
+
+diff --git a/crates/jmap/src/identity/get.rs b/crates/jmap/src/identity/get.rs
+index 61d87fa..6cc3b11 100644
+--- a/crates/jmap/src/identity/get.rs
++++ b/crates/jmap/src/identity/get.rs
+@@ -4,7 +4,7 @@
+  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+  */
+ 
+-use super::StoredIdentities;
++use super::{StoredIdentities, is_allowed_sender};
+ use crate::changes::state::StateManager;
+ use common::{Server, storage::index::ObjectIndexBuilder};
+ use email::identity::{ArchivedEmailAddress, Identity};
+@@ -188,6 +188,7 @@ impl IdentityGet for Server {
+                 .await
+                 .caused_by(trc::location!())?
+                 .is_some_and(|id| id == account_id || member_of.contains(&id))
++                && !is_allowed_sender(self, account_info.name(), email).await
+             {
+                 obsolete.push((document_id, identity));
+             }
+diff --git a/crates/jmap/src/identity/mod.rs b/crates/jmap/src/identity/mod.rs
+index f3241c6..8914cd2 100644
+--- a/crates/jmap/src/identity/mod.rs
++++ b/crates/jmap/src/identity/mod.rs
+@@ -4,11 +4,52 @@
+  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+  */
+ 
++use common::{
++    Server,
++    expr::{Bump, Variable, functions::ResolveVariable},
++};
++use registry::schema::enums::ExpressionVariable;
+ use store::write::{Archive, ArchiveBytes};
+ 
+ pub mod get;
+ pub mod set;
+ 
++/// Whether SMTP lets the account send as an address that isn't its own,
++/// because MtaStageAuth's mustMatchSender is false for it.
++pub(crate) async fn is_allowed_sender(server: &Server, account: &str, address: &str) -> bool {
++    let mut arena = Bump::new();
++    !server
++        .eval_if(
++            &server.core.smtp.session.auth.must_match_sender,
++            &Sender { account, address },
++            &mut arena,
++            0,
++        )
++        .await
++        .unwrap_or(true)
++}
++
++/// What SMTP knows of a mail from the account when it checks the sender.
++struct Sender<'x> {
++    account: &'x str,
++    address: &'x str,
++}
++
++impl ResolveVariable for Sender<'_> {
++    fn resolve_variable<'a>(&'a self, variable: ExpressionVariable, _: &'a Bump) -> Variable<'a> {
++        match variable {
++            ExpressionVariable::AuthenticatedAs => self.account.into(),
++            ExpressionVariable::Sender => self.address.into(),
++            ExpressionVariable::SenderDomain => self
++                .address
++                .rsplit_once('@')
++                .map_or("", |(_, domain)| domain)
++                .into(),
++            _ => Variable::default(),
++        }
++    }
++}
++
+ #[derive(Default)]
+ pub struct StoredIdentities(Vec<(u32, Archive<ArchiveBytes>)>);
+ 
+diff --git a/crates/jmap/src/identity/set.rs b/crates/jmap/src/identity/set.rs
+index 418bd5b..3adb631 100644
+--- a/crates/jmap/src/identity/set.rs
++++ b/crates/jmap/src/identity/set.rs
+@@ -4,7 +4,7 @@
+  * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SEL
+  */
+ 
+-use super::{StoredIdentities, get::IdentityGet};
++use super::{StoredIdentities, get::IdentityGet, is_allowed_sender};
+ use crate::changes::state::StateManager;
+ use common::{Server, storage::index::ObjectIndexBuilder};
+ use email::identity::{EmailAddress, Identity};
+@@ -132,6 +132,7 @@ impl IdentitySet for Server {
+                         .await
+                         .caused_by(trc::location!())?
+                         .is_some_and(|base| is_own_address(&base))
++                    && !is_allowed_sender(self, account_info.name(), &identity.email).await
+                 {
+                     response.not_created.append(
+                         id,
+diff --git a/crates/jmap/src/submission/set.rs b/crates/jmap/src/submission/set.rs
+index dbb6e23..66e4fbb 100644
+--- a/crates/jmap/src/submission/set.rs
++++ b/crates/jmap/src/submission/set.rs
+@@ -784,6 +784,10 @@ impl EmailSubmissionSet for Server {
+                 let response = session.queue_message(origin).await;
+                 if let smtp::core::State::Accepted(queue_id) = session.state {
+                     Ok((responses, Some(queue_id)))
++                } else if response.starts_with(b"2") {
++                    // Taken without queueing it, like by an MTA hook that
++                    // sends it itself, which SMTP clients see as sent too.
++                    Ok((responses, None))
+                 } else {
+                     Err(
+                         SetError::new(SetErrorType::ForbiddenToSend).with_description(format!(

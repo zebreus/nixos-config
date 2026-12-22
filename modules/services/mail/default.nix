@@ -111,7 +111,17 @@ in
 
           services.stalwart = {
             enable = true;
-            package = pkgs.stalwart_1;
+            # With JMAP identities for the addresses that accounts may send as
+            # by SMTP's rules, like the Gmail address, and JMAP sending through
+            # gmail-send (./stalwart-jmap-senders.patch). As no cache has it,
+            # the server builds it, with thin LTO for less time and memory.
+            package = pkgs.stalwart_1.overrideAttrs (old: {
+              patches = old.patches or [ ] ++ [ ./stalwart-jmap-senders.patch ];
+              env = old.env // {
+                CARGO_PROFILE_RELEASE_LTO = "thin";
+                CARGO_PROFILE_RELEASE_CODEGEN_UNITS = "16";
+              };
+            });
             stateVersion = "26.11";
             url = "https://${mailFqdn}";
             # For the provisioning, with the password from the credential of
@@ -256,16 +266,18 @@ in
 
           # What the provisioning leaves: loading the certificate, which
           # reloading the settings doesn't, the spam filter's rules, which
-          # Stalwart only loads by itself when it has none, and the first
-          # password of accounts without credentials, which it just created.
-          # Later ones, set by the users, stay.
+          # Stalwart only loads by itself when it has none, the first password
+          # of accounts without credentials, which it just created (later
+          # ones, set by the users, stay), and the Gmail address as a JMAP
+          # identity of its account, as Stalwart only makes them for the
+          # accounts' own addresses.
           systemd.services.stalwart-provision-finish = {
-            description = "Stalwart's certificate, spam filter rules and first passwords";
+            description = "Stalwart's certificate, spam filter rules, first passwords and Gmail identity";
             wantedBy = [ "multi-user.target" ];
             after = [ "stalwart-provision.service" ];
             requires = [ "stalwart-provision.service" ];
             partOf = [ "stalwart.service" ];
-            path = [ pkgs.stalwart-cli pkgs.jq ];
+            path = [ pkgs.stalwart-cli pkgs.jq pkgs.curl ];
             environment = {
               STALWART_URL = url;
               STALWART_USER = "admin";
@@ -288,7 +300,26 @@ in
                     | stalwart-cli update Account "$id" --stdin
                 fi
               '')
-              accounts);
+              accounts) + (
+              let gmail = config.services.gmail-send; in ''
+                # As the account, which the admin may act as.
+                jmap() {
+                  curl --fail --silent --show-error --variable %STALWART_PASSWORD \
+                    --expand-user ${lib.escapeShellArg "${gmail.account}%admin:{{STALWART_PASSWORD}}"} "$@"
+                }
+                id=$(jmap ${url}/jmap/session | jq -r '.primaryAccounts["urn:ietf:params:jmap:submission"]')
+                call() {
+                  jq -c --arg id "$id" '{ using: ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:submission"], methodCalls: [[.[0], .[1] + { accountId: $id }, "0"]] }' \
+                    | jmap --json @- ${url}/jmap/ | jq '.methodResponses[0][1]'
+                }
+                identities=$(echo '["Identity/get", {}]' | call)
+                if ! jq -e --arg email ${gmail.address} '.list | any(.email == $email)' <<< "$identities" > /dev/null; then
+                  # Named like the account's own identity.
+                  jq --arg email ${gmail.address} --arg account ${gmail.account} '["Identity/set", { create: { gmail: { email: $email, name: (.list | map(select(.email == $account)) | first | .name // "") } } }]' <<< "$identities" \
+                    | call | jq -e '.created.gmail // error("Stalwart refused the identity: \(.notCreated)")'
+                fi
+              ''
+            );
           };
         };
     };
