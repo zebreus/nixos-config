@@ -194,6 +194,29 @@ in
                     rate = { count = 5; period = 1000; };
                   };
                 };
+                # Mail that Gmail forwards counts as sent to the Gmail address
+                # in its To or Cc, and not to the account, where Gmail sends
+                # it: this takes back FORGED_RECIPIENTS. The rest of the spam
+                # filter checks it like other mail, after Gmail kept its spam.
+                SpamRule = {
+                  match = [ "name" ];
+                  objects.gmailForward = variant "Any" {
+                    name = "GMAIL_FORWARD";
+                    condition = {
+                      match = [{
+                        "if" =
+                          let address = config.services.gmail-send.address; in
+                          "env_from.domain == 'gmail.com' && starts_with(env_from.local, '${lib.head (lib.splitString "@" address)}+caf_=') && $SPF_ALLOW && $FORGED_RECIPIENTS && (contains_ignore_case(to, '${address}') || contains_ignore_case(cc, '${address}'))";
+                        "then" = "'GMAIL_FORWARD'";
+                      }];
+                      "else" = "false";
+                    };
+                  };
+                };
+                SpamTag = {
+                  match = [ "tag" ];
+                  objects.gmailForward = variant "Score" { tag = "GMAIL_FORWARD"; score = -2.0; };
+                };
                 NetworkListener = {
                   reconcile = true;
                   match = [ "name" ];
