@@ -8,7 +8,10 @@ let
   port = 8222;
 in
 {
-  imports = [ ./dns.nix ];
+  imports = [
+    ./dns.nix
+    ./vaultwarden.nix
+  ];
 
   config = lib.mkIf cfg.enable {
     age.secrets.warden_mail_password = { };
@@ -46,6 +49,9 @@ in
             SMTP_FROM_NAME = "Vaultwarden";
             SMTP_USERNAME = sender;
             SMTP_PASSWORD_FILE = "/run/credentials/vaultwarden.service/smtp_password";
+            # Filling basic auth prompts, in the browser extensions (turned on
+            # per item) and in the Android app (patched in, ./vaultwarden.nix).
+            EXPERIMENTAL_CLIENT_FEATURE_FLAGS = "enable-basic-auth-response,pm-47903-mobile-autofill-improvements-v1";
           };
         };
         systemd.services.vaultwarden.serviceConfig.LoadCredential = [ "smtp_password" ];
