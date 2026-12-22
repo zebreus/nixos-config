@@ -516,11 +516,11 @@
     "mautrix-whatsapp": {
       "flake": false,
       "locked": {
-        "lastModified": 1797950228,
-        "narHash": "sha256-zNVw6WCqvep8RK9jzqZh6fXtBxcIT0cMkK3KNzOzEF4=",
+        "lastModified": 1797951386,
+        "narHash": "sha256-FDVqKZRvkM8Pipi0F/3e1frg/pvxWCro/uOn8lk6MnY=",
         "owner": "zebreus",
         "repo": "mautrix-whatsapp",
-        "rev": "e4705711752077323ebac47276493ebfe766f1b2",
+        "rev": "5b8e60435a1bf0ed3768cd43747d073c8c37eb0b",
         "type": "github"
       },
       "original": {
