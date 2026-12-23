@@ -153,6 +153,7 @@ in
 
     photos.host = "blanderdash";
     vaultwarden.host = "blanderdash";
+    monica.host = "blanderdash";
     chaosdarmstadt.host = "blanderdash";
     essenJetzt.host = "blanderdash";
     homeassistant.host = "glouble";

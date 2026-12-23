@@ -18,6 +18,7 @@
     ./matrix-zebreus/meta.nix
     ./matrix-wirsing/meta.nix
     ./turn/meta.nix
+    ./monica/meta.nix
     ./monitoring/meta.nix
     ./event-n50camp/meta.nix
     ./nowhere/meta.nix

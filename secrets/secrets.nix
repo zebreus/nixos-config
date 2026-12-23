@@ -88,6 +88,7 @@ with import ./public-keys.nix;
   "hermes_restic_password".publicKeys = [ recovery kashenblade lennart ];
   "inbox_restic_password".publicKeys = [ recovery kashenblade lennart ];
   "vaultwarden_restic_password".publicKeys = [ recovery blanderdash lennart ];
+  "monica_restic_password".publicKeys = [ recovery blanderdash lennart ];
   # MARKER_RESTIC_SECRETS
 
   # This is secret because it contains information about the infrastructure of other people
@@ -166,6 +167,12 @@ with import ./public-keys.nix;
   # Vaultwarden's account for its mails, generated the same way.
   "warden_mail_password".publicKeys = [ recovery blanderdash ];
   "warden_mail_passwordhash".publicKeys = [ recovery ] ++ mailServers;
+  # Monica's account for its reminders, generated the same way.
+  "monica_mail_password".publicKeys = [ recovery blanderdash ];
+  "monica_mail_passwordhash".publicKeys = [ recovery ] ++ mailServers;
+  # Monica's APP_KEY, which encrypts its sessions and two-factor secrets:
+  # 32 random bytes in base64.
+  "monica_app_key".publicKeys = [ recovery blanderdash ];
   "glouble_dkim_rsa".publicKeys = [ recovery ] ++ mailServers;
   "glouble_dkim_rsa_pub".publicKeys = [ recovery ] ++ mailServers;
   "glouble_mail_password".publicKeys = [ recovery glouble ];

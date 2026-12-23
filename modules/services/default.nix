@@ -17,6 +17,7 @@
     ./matrix-zebreus
     ./matrix-wirsing
     ./turn
+    ./monica
     ./monitoring
     ./event-n50camp
     ./nowhere

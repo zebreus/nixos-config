@@ -42,6 +42,12 @@ let
       aliases = [ ];
       catchAll = [ ];
     };
+    # Sends Monica's reminders (../monica).
+    "monica@${baseDomain}" = {
+      passwordHash = "monica_mail_passwordhash";
+      aliases = [ ];
+      catchAll = [ ];
+    };
   } // lib.listToAttrs (map
     (machine: lib.nameValuePair "root@${machine.fqdn}" {
       passwordHash = "${machine.name}_mail_passwordhash";
