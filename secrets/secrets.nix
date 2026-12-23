@@ -171,12 +171,8 @@ with import ./public-keys.nix;
   "monica_mail_password".publicKeys = [ recovery blanderdash ];
   "monica_mail_passwordhash".publicKeys = [ recovery ] ++ mailServers;
   # Monica's APP_KEY, which encrypts its sessions and two-factor secrets:
-  # 32 random bytes in base64.
+  # base64: and 32 random bytes in base64.
   "monica_app_key".publicKeys = [ recovery blanderdash ];
-  # Monica's API keys from my accounts at LocationIQ, which turns addresses
-  # into coordinates, and WeatherAPI, which gives the weather there.
-  "monica_locationiq_key".publicKeys = [ recovery blanderdash ];
-  "monica_weatherapi_key".publicKeys = [ recovery blanderdash ];
   "glouble_dkim_rsa".publicKeys = [ recovery ] ++ mailServers;
   "glouble_dkim_rsa_pub".publicKeys = [ recovery ] ++ mailServers;
   "glouble_mail_password".publicKeys = [ recovery glouble ];

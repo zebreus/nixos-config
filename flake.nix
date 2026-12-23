@@ -76,6 +76,10 @@
       url = "github:zebreus/inbox";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    monica-nixos = {
+      url = "github:zebreus/monica-nixos";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # With the history that upstream's backfill drops, like edits and votes.
     mautrix-signal = {
       url = "github:zebreus/mautrix-signal";
@@ -111,6 +115,7 @@
     , air-nix
     , hermes-agent
     , inbox
+    , monica-nixos
     , mautrix-signal
     , mautrix-whatsapp
     , maki
@@ -119,6 +124,7 @@
     let
       overlays = [
         inbox.overlays.default
+        monica-nixos.overlays.default
         (
           final: prev:
             {
@@ -177,6 +183,7 @@
             darmfest2000.nixosModules.default
             hermes-agent.nixosModules.default
             inbox.nixosModules.default
+            monica-nixos.nixosModules.default
           ];
           commonModules = [
             { age.secretsPath = ./secrets; }

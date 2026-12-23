@@ -529,6 +529,26 @@
         "type": "github"
       }
     },
+    "monica-nixos": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798049536,
+        "narHash": "sha256-nhlDYT2R33Mu9+ZCLGEq4Sia9bpzxbKcCq5s8NHLmwY=",
+        "owner": "zebreus",
+        "repo": "monica-nixos",
+        "rev": "e51edfafea8ea2d9efd838cbc75b9ef6f43670ca",
+        "type": "github"
+      },
+      "original": {
+        "owner": "zebreus",
+        "repo": "monica-nixos",
+        "type": "github"
+      }
+    },
     "n50-camp": {
       "inputs": {
         "nixpkgs": [
@@ -728,6 +748,7 @@
         "maki": "maki",
         "mautrix-signal": "mautrix-signal",
         "mautrix-whatsapp": "mautrix-whatsapp",
+        "monica-nixos": "monica-nixos",
         "n50-camp": "n50-camp",
         "nixos-wallpaper": "nixos-wallpaper",
         "nixpkgs": "nixpkgs_2",
