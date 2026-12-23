@@ -173,6 +173,9 @@ with import ./public-keys.nix;
   # Monica's APP_KEY, which encrypts its sessions and two-factor secrets:
   # base64: and 32 random bytes in base64.
   "monica_app_key".publicKeys = [ recovery blanderdash ];
+  # The API key of my account at Monica, with which vdirsyncer syncs my
+  # contacts and its calendars.
+  "monica_dav_key".publicKeys = [ recovery blanderdash ];
   "glouble_dkim_rsa".publicKeys = [ recovery ] ++ mailServers;
   "glouble_dkim_rsa_pub".publicKeys = [ recovery ] ++ mailServers;
   "glouble_mail_password".publicKeys = [ recovery glouble ];

@@ -8,7 +8,7 @@ let
   port = 8223;
 in
 {
-  imports = [ ./dns.nix ];
+  imports = [ ./dns.nix ./sync.nix ];
 
   config = lib.mkIf cfg.enable {
     age.secrets = {

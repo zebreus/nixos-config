@@ -339,7 +339,14 @@ in
                     | call | jq -e '.created.gmail // error("Stalwart refused the identity: \(.notCreated)")'
                 fi
               ''
-            );
+            ) + ''
+              # Monica's sync (../monica/sync.nix) reads my contacts.
+              curl --fail --silent --show-error --variable %STALWART_PASSWORD \
+                --expand-user ${lib.escapeShellArg "lennart@${baseDomain}%admin:{{STALWART_PASSWORD}}"} \
+                -X ACL -H 'Content-Type: application/xml' \
+                --data '<acl xmlns="DAV:"><ace><principal><href>/dav/pal/${lib.escapeURL "monica@${baseDomain}"}/</href></principal><grant><privilege><read/></privilege></grant></ace></acl>' \
+                ${url}/dav/card/${lib.escapeURL "lennart@${baseDomain}"}/default/
+            '';
           };
         };
     };
