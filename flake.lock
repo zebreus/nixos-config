@@ -437,11 +437,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797605774,
-        "narHash": "sha256-zBi64yjTw4lmBlgmLN2EO0j40LG2wlyK00emd0uAIo0=",
+        "lastModified": 1798050052,
+        "narHash": "sha256-GIcBhSGN1+GFacELRo/FYzjay+n77/Whd5OdQmqvNnY=",
         "owner": "zebreus",
         "repo": "inbox",
-        "rev": "8cbc3d40b6328e98415c61370fb211759b2253bd",
+        "rev": "b113ab4d3796a3b150e31b0a7ad9dc0df8b50266",
         "type": "github"
       },
       "original": {
