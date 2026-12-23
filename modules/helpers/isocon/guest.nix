@@ -29,12 +29,15 @@ let
     # gVisor rejects seccomp filters whose action kills the process, which is
     # what SystemCallFilter= does by default. Blocked calls fail with EPERM
     # instead. It also rejects all secure bits but keep-caps and
-    # no-setuid-fixup, so units that set others wouldn't start.
+    # no-setuid-fixup, so units that set others wouldn't start. With
+    # PrivateBPF=, systemd hangs before it starts the unit's process, which
+    # broke php-fpm (nixpkgs sets it since 2026-11).
     systemd.packages = [
       (pkgs.writeTextDir "lib/systemd/system/service.d/gvisor.conf" ''
         [Service]
         SystemCallErrorNumber=EPERM
         SecureBits=
+        PrivateBPF=no
       '')
     ];
     # /etc resets on every start.
