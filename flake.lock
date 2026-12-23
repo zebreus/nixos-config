@@ -536,11 +536,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798049536,
-        "narHash": "sha256-nhlDYT2R33Mu9+ZCLGEq4Sia9bpzxbKcCq5s8NHLmwY=",
+        "lastModified": 1798050516,
+        "narHash": "sha256-1vzlK1a9/iMgo3VquCygRyr5xIRTDz4iCdR9YbGFbWY=",
         "owner": "zebreus",
         "repo": "monica-nixos",
-        "rev": "e51edfafea8ea2d9efd838cbc75b9ef6f43670ca",
+        "rev": "1260f680069cb4358de515ad4a7cbb535532ba18",
         "type": "github"
       },
       "original": {
