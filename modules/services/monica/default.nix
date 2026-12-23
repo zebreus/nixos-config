@@ -42,8 +42,9 @@ in
           hostName = domain;
           settings = {
             APP_KEY_FILE = "/run/credentials/@system/app_key";
-            # Until my account signed up: Monica has no other way to make one.
-            MONICA_REGISTRATION_ENABLED = true;
+            # My account exists. Monica has no other way to make one, so a new
+            # instance needs it on until its first account signed up.
+            MONICA_REGISTRATION_ENABLED = false;
             # The host's nginx terminates TLS and passes the clients' addresses.
             APP_TRUSTED_PROXIES = "*";
             SESSION_SECURE_COOKIE = true;
