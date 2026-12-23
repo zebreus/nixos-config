@@ -6,20 +6,22 @@
 let
   cfg = config.meta.self.monica;
   mailDomain = config.meta.services.mail.baseDomain;
-  account = "monica@${mailDomain}";
-  owner = "lennart@${mailDomain}";
+  account = lib.escapeURL "monica@${mailDomain}";
+  owner = lib.escapeURL "lennart@${mailDomain}";
   # My login at Monica, and its vault.
   user = "zebreus@${mailDomain}";
   vault = "01a2a451-c05e-7683-ab5d-6a6a0a5169e0";
 
   monica = "https://${cfg.subDomain}.${cfg.baseDomain}/dav";
   stalwart = "https://mail.${mailDomain}/dav";
-  calendars = {
-    dates = { displayName = "Monica dates"; component = "VEVENT"; };
-    reminders = { displayName = "Monica reminders"; component = "VTODO"; };
+  monicaLogin = {
+    username = user;
+    "password.fetch" = [ "shell" "cat \"$CREDENTIALS_DIRECTORY/dav_key\"" ];
   };
-  calendarUrl = name: "${stalwart}/cal/${lib.escapeURL account}/${name}/";
-  password = credential: [ "shell" "cat \"$CREDENTIALS_DIRECTORY/${credential}\"" ];
+  stalwartLogin = {
+    username = "monica@${mailDomain}";
+    "password.fetch" = [ "shell" "cat \"$CREDENTIALS_DIRECTORY/mail_password\"" ];
+  };
 in
 {
   config = lib.mkIf cfg.enable {
@@ -56,46 +58,49 @@ in
                   # Monica's changes stay in Monica, for now.
                   partial_sync = "ignore";
                 };
-              } // lib.mapAttrs
-                (name: _: {
-                  a = "monica_${name}";
-                  b = "stalwart_${name}";
+                # Changes in Stalwart get reverted to Monica's.
+                dates = {
+                  a = "monica_dates";
+                  b = "stalwart_dates";
                   collections = null;
-                  # Changes in Stalwart get reverted to Monica's.
                   conflict_resolution = "a wins";
-                })
-                calendars;
+                };
+                reminders = {
+                  a = "monica_reminders";
+                  b = "stalwart_reminders";
+                  collections = null;
+                  conflict_resolution = "a wins";
+                };
+              };
               storages = {
-                stalwart_contacts = {
+                stalwart_contacts = stalwartLogin // {
                   type = "carddav";
-                  url = "${stalwart}/card/${lib.escapeURL owner}/default/";
-                  username = account;
-                  "password.fetch" = password "mail_password";
+                  url = "${stalwart}/card/${owner}/default/";
                   read_only = true;
                 };
-                monica_contacts = {
+                monica_contacts = monicaLogin // {
                   type = "carddav";
                   url = "${monica}/addressbooks/${lib.escapeURL user}/${vault}/";
-                  username = user;
-                  "password.fetch" = password "dav_key";
                 };
-              } // lib.concatMapAttrs
-                (name: _: {
-                  "monica_${name}" = {
-                    type = "caldav";
-                    url = "${monica}/calendars/${lib.escapeURL user}/${vault}-${name}/";
-                    username = user;
-                    "password.fetch" = password "dav_key";
-                    read_only = true;
-                  };
-                  "stalwart_${name}" = {
-                    type = "caldav";
-                    url = calendarUrl name;
-                    username = account;
-                    "password.fetch" = password "mail_password";
-                  };
-                })
-                calendars;
+                monica_dates = monicaLogin // {
+                  type = "caldav";
+                  url = "${monica}/calendars/${lib.escapeURL user}/${vault}-dates/";
+                  read_only = true;
+                };
+                stalwart_dates = stalwartLogin // {
+                  type = "caldav";
+                  url = "${stalwart}/cal/${account}/dates/";
+                };
+                monica_reminders = monicaLogin // {
+                  type = "caldav";
+                  url = "${monica}/calendars/${lib.escapeURL user}/${vault}-reminders/";
+                  read_only = true;
+                };
+                stalwart_reminders = stalwartLogin // {
+                  type = "caldav";
+                  url = "${stalwart}/cal/${account}/reminders/";
+                };
+              };
             };
           };
         };
@@ -105,22 +110,25 @@ in
           path = [ pkgs.curl ];
           serviceConfig.LoadCredential = [ "mail_password" "dav_key" ];
           preStart = ''
-            auth="user = \"${account}:$(cat "$CREDENTIALS_DIRECTORY/mail_password")\""
-          '' + lib.concatStrings (lib.mapAttrsToList
-            (name: calendar: ''
+            auth="user = \"monica@${mailDomain}:$(cat "$CREDENTIALS_DIRECTORY/mail_password")\""
+            # A calendar's name in the URL, its display name, and what it holds.
+            calendar() {
+              url="${stalwart}/cal/${account}/$1/"
               status=$(curl -sS -K - -o /dev/null -w '%{http_code}' -X MKCALENDAR -H 'Content-Type: application/xml' \
-                --data '<mkcalendar xmlns="urn:ietf:params:xml:ns:caldav" xmlns:D="DAV:"><D:set><D:prop><D:displayname>${calendar.displayName}</D:displayname><supported-calendar-component-set><comp name="${calendar.component}"/></supported-calendar-component-set></D:prop></D:set></mkcalendar>' \
-                '${calendarUrl name}' <<< "$auth")
+                --data "<mkcalendar xmlns=\"urn:ietf:params:xml:ns:caldav\" xmlns:D=\"DAV:\"><D:set><D:prop><D:displayname>$2</D:displayname><supported-calendar-component-set><comp name=\"$3\"/></supported-calendar-component-set></D:prop></D:set></mkcalendar>" \
+                "$url" <<< "$auth")
               # 405 if it exists.
               if [[ $status != 201 && $status != 405 ]]; then
-                echo "Creating the calendar ${name} failed with HTTP $status" >&2
+                echo "Creating the calendar $1 failed with HTTP $status" >&2
                 exit 1
               fi
               curl -fsS -K - -o /dev/null -X ACL -H 'Content-Type: application/xml' \
-                --data '<acl xmlns="DAV:"><ace><principal><href>/dav/pal/${lib.escapeURL owner}/</href></principal><grant><privilege><read/></privilege></grant></ace></acl>' \
-                '${calendarUrl name}' <<< "$auth"
-            '')
-            calendars);
+                --data '<acl xmlns="DAV:"><ace><principal><href>/dav/pal/${owner}/</href></principal><grant><privilege><read/></privilege></grant></ace></acl>' \
+                "$url" <<< "$auth"
+            }
+            calendar dates "Monica dates" VEVENT
+            calendar reminders "Monica reminders" VTODO
+          '';
         };
       };
     };
