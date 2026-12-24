@@ -83,6 +83,8 @@ in
                 monica_contacts = monicaLogin // {
                   type = "carddav";
                   url = "${monica}/addressbooks/${lib.escapeURL user}/${vault}/";
+                  # Monica serves vCard 3.0 unless asked, my cards are 4.0.
+                  use_vcard_4 = true;
                 };
                 monica_dates = monicaLogin // {
                   type = "caldav";
